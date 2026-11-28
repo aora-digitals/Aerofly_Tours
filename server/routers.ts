@@ -944,8 +944,11 @@ enquiryOffers: permissionProcedure("crm")
     issueOffer: permissionProcedure("quotes")
       .input(
         z.object({
-          enquiryId: z.number().int().positive(),
+          enquiryId: z.number().int().positive().optional(),
+          customerAuthId: z.string().uuid().optional(),
           departureId: z.number().int().positive(),
+          destination: z.string().trim().min(2).max(160),
+          travelDates: z.string().trim().min(2).max(120),
           adults: z.number().int().min(1).max(100),
           children: z.number().int().min(0).max(100).default(0),
           infants: z.number().int().min(0).max(100).default(0),
@@ -960,7 +963,14 @@ enquiryOffers: permissionProcedure("crm")
           paymentTerms: z.string().max(2000).optional(),
           cancellationTerms: z.string().max(3000).optional(),
           customerNotes: z.string().max(3000).optional(),
-        }),
+        }).refine(
+  (input) =>
+    Boolean(input.enquiryId) !== Boolean(input.customerAuthId),
+  {
+    message:
+      "Provide either an enquiry ID or a customer ID, but not both.",
+  },
+),
       )
       .mutation(async ({ ctx, input }) => {
         if (!ctx.supabaseAccessToken || !ctx.user) {

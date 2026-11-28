@@ -248,11 +248,7 @@ const data = rawData as unknown as PreferenceRow | null;
   }
 
   if (authLoading || loading) {
-    return (
-      <main className="container py-20">
-        Loading your preferences…
-      </main>
-    );
+    return;
   }
 
   if (!user) {
@@ -269,28 +265,29 @@ const data = rawData as unknown as PreferenceRow | null;
   }
 
   return (
-    <main className="min-h-screen bg-[#f4f4f1]">
-      <div className="container max-w-3xl py-8 sm:py-12">
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#77736c]"
-        >
-          <ArrowLeft size={15} /> Dashboard
-        </Link>
+    <>
+    <div className="container">
+    <header className="flex flex-col justify-between gap-4 rounded-2xl border border-[#e8e4dd] bg-[#fffdf9] 
+    p-6 sm:flex-row sm:items-end sm:p-8">
+  <div>
+    <div className="eyebrow">
+      Your travel profile
+    </div>
 
-        <header className="mt-5">
-          <div className="eyebrow">
-            Your travel profile
-          </div>
-          <h1 className="display mt-2 text-4xl font-extrabold">
-            Personalization preferences
-          </h1>
-          <p className="mt-3 text-sm text-[#77736c]">
-            Choose what matters to you. Your preferences
-            help us rank published tours; they do not
-            confirm prices or availability.
-          </p>
-        </header>
+    <h1 className="display mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
+      Personalization preferences
+    </h1>
+
+    <p className="mt-3 max-w-2xl text-sm leading-6 text-[#77736c]">
+      Choose what matters to you. Your preferences help us
+      rank published tours; they do not confirm prices or
+      availability.
+    </p>
+  </div>
+</header>
+</div>
+    <main className="min-h-screen">
+      <div className="container max-w-3xl py-4 sm:py-6">
 
         <section className="mt-6 space-y-6 rounded-2xl border border-[#e8e4dd] bg-white p-5 sm:p-8">
           <label className="block text-sm font-bold">
@@ -451,5 +448,6 @@ const data = rawData as unknown as PreferenceRow | null;
         </section>
       </div>
     </main>
+    </>
   );
 }

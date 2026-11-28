@@ -75,18 +75,57 @@ create index if not exists tour_media_public_idx
   on public.tour_media("tourId", is_public);
 
 -- Backfill the existing cover/gallery URLs into structured media rows.
-insert into public.tour_media ("tourId", media_type, public_url, alt_text, sort_order, is_public)
-select t.id, 'cover', t."imageUrl", t.title || ' cover image', 0, true
-from public.tours t
-where t."imageUrl" is not null
-on conflict do nothing;
 
-insert into public.tour_media ("tourId", media_type, public_url, alt_text, sort_order, is_public)
-select t.id, 'gallery', gallery_url, t.title || ' gallery image', row_number() over (partition by t.id order by gallery_url)::integer, true
-from public.tours t
-cross join lateral unnest(coalesce(t."galleryUrls", '{}'::text[])) as gallery_url
-where gallery_url is not null and gallery_url <> ''
-on conflict do nothing;
+-- Backfill cover images.
+INSERT INTO public.tour_media
+    ("tourId", media_type, public_url, alt_text, sort_order, is_public)
+SELECT
+    t.id,
+    'cover',
+    t."imageUrl",
+    t.title || ' cover image',
+    0,
+    true
+FROM public.tours AS t
+WHERE t."imageUrl" IS NOT NULL
+ON CONFLICT DO NOTHING;
+
+
+-- Backfill gallery images.
+DO $$
+DECLARE
+    gallery_column_type TEXT;
+BEGIN
+    SELECT data_type
+    INTO gallery_column_type
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'tours'
+      AND column_name = 'galleryUrls';
+
+    IF gallery_column_type = 'ARRAY' THEN
+
+        INSERT INTO public.tour_media
+            ("tourId", media_type, public_url, alt_text, sort_order, is_public)
+        SELECT
+            t.id,
+            'gallery',
+            gallery.gallery_url,
+            t.title || ' gallery image',
+            gallery.ordinality::integer,
+            true
+        FROM public.tours AS t
+        CROSS JOIN LATERAL
+            unnest(t."galleryUrls"::text[])
+            WITH ORDINALITY AS gallery(gallery_url, ordinality)
+        WHERE gallery.gallery_url IS NOT NULL
+          AND BTRIM(gallery.gallery_url) <> ''
+        ON CONFLICT DO NOTHING;
+
+    ELSE
+        RAISE NOTICE 'Skipping gallery backfill: galleryUrls is not an ARRAY column';
+    END IF;
+END $$;
 
 -- ------------------------------------------------------------
 -- Structured tour departures

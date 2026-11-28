@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
 import {
+  Activity,
+  ArrowRight,
   BarChart3,
   Bell,
   BookOpen,
-  BriefcaseBusiness,
-  ChevronRight,
+  Building2,
+  CalendarCheck,
   CircleDollarSign,
   ClipboardList,
   FileText,
@@ -14,744 +15,616 @@ import {
   Megaphone,
   MessageCircle,
   ShieldCheck,
+  Users,
   UserRoundCog,
-  UsersRound,
-  BadgePercent
 } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
-import AdminSalesWorkspace from "@/components/admin/AdminSalesWorkspace";
-import AdminFinanceWorkspace from "@/components/admin/AdminFinanceWorkspace";
-import AdminSupportWorkspace from "@/components/admin/AdminSupportWorkspace";
-import TourCatalogueWorkspace from "@/components/admin/TourCatalogueWorkspace";
-import AdminBookingsWorkspace from "@/components/admin/AdminBookingsWorkspace";
-import AdminCouponWorkspace from "@/components/admin/AdminCouponWorkspace";
-
 import { trpc } from "@/lib/trpc";
 import {
-  ASSIGNABLE_ROLE_LABELS,
-  ASSIGNABLE_ROLES,
-  hasWorkspacePermission,
   normalizeStaffRole,
   STAFF_ROLE_DESCRIPTIONS,
   STAFF_ROLE_LABELS,
-  type StaffRole,
   type WorkspacePermission,
 } from "@shared/types";
 
-const baseNav: Array<
-  [string, string, typeof LayoutDashboard, WorkspacePermission]
-> = [
-  ["Overview", "overview", LayoutDashboard, "overview"],
-  ["My work queue", "work", ClipboardList, "my_work"],
-  ["Leads & enquiries", "enquiries", FileText, "enquiries"],
-  ["Customer care", "support", MessageCircle, "enquiries"],
-  ["Sales & quotations", "sales", FileText, "quotes"],
-  ["Coupon management", "coupons", BadgePercent, "marketing"],
-  ["Customers", "customers", UsersRound, "customers"],
-  ["CRM & customer ops", "crm", UsersRound, "crm"],
-  ["Bookings", "bookings", BriefcaseBusiness, "bookings"],
-  ["Finance", "finance", CircleDollarSign, "finance"],
-  ["Catalogue", "catalogue", BookOpen, "catalogue"],
-  ["Marketing", "marketing", Megaphone, "marketing"],
-  ["Promotions & campaigns", "campaigns", Megaphone, "marketing"],
-  ["Reports", "reports", BarChart3, "reports"],
-  ["Team & access", "team", UserRoundCog, "team"],
-  ["Notifications", "notifications", Bell, "overview"],
+type AdminModule = {
+  id: string;
+  title: string;
+  description: string;
+  href: string;
+  icon: typeof LayoutDashboard;
+  permissions: string[];
+  workspace?: WorkspacePermission;
+};
+
+const modules: AdminModule[] = [
+  {
+    id: "work",
+    title: "My work queue",
+    description: "Open assigned work and operational follow-ups.",
+    href: "/admin/work",
+    icon: ClipboardList,
+    permissions: ["work.read", "admin.dashboard.read"],
+    workspace: "my_work",
+  },
+  {
+    id: "crm",
+    title: "CRM & enquiries",
+    description: "Review customer enquiries, follow-ups and CRM records.",
+    href: "/admin/crm",
+    icon: MessageCircle,
+    permissions: ["enquiries.read", "customers.read"],
+    workspace: "crm",
+  },
+  // {
+  //   id: "sales",
+  //   title: "Sales & proposals",
+  //   description: "Prepare and manage customer booking proposals.",
+  //   href: "/admin/sales",
+  //   icon: FileText,
+  //   permissions: ["sales.read", "bookings.manage"],
+  //   workspace: "quotes",
+  // },
+  {
+    id: "support",
+    title: "Travel support",
+    description: "Open customer support and service workflows.",
+    href: "/admin/travel-support",
+    icon: Users,
+    permissions: ["support.read", "enquiries.read"],
+    workspace: "enquiries",
+  },
+  {
+    id: "bookings",
+    title: "Bookings & History",
+    description: "Open the operational ERP and booking reports.",
+    href: "/admin/booking-offers/new",
+    icon: CalendarCheck,
+    permissions: ["bookings.read", "departures.read"],
+    workspace: "bookings",
+  },
+  {
+    id: "finance",
+    title: "Finance & payments",
+    description: "Access financial records and payment operations.",
+    href: "/admin/finance",
+    icon: CircleDollarSign,
+    permissions: ["finance.read", "payments.read"],
+    workspace: "finance",
+  },
+  {
+    id: "catalogue",
+    title: "Tour catalogue",
+    description: "Open the catalogue administration workspace.",
+    href: "/admin/catalogue",
+    icon: BookOpen,
+    permissions: ["tours.read"],
+    workspace: "catalogue",
+  },
+  {
+    id: "marketing",
+    title: "Marketing campaigns",
+    description: "Manage campaigns and marketing activities.",
+    href: "/admin/marketing/campaigns",
+    icon: Megaphone,
+    permissions: ["marketing.read"],
+    workspace: "marketing",
+  },
+  {
+    id: "reports",
+    title: "Reports & analytics",
+    description: "View authorized operational and engagement reports.",
+    href: "/admin/reports",
+    icon: BarChart3,
+    permissions: ["reports.read"],
+    workspace: "reports",
+  },
+  {
+    id: "team",
+    title: "Team & permissions",
+    description: "Manage organization membership, roles and access.",
+    href: "/admin/erp/administration",
+    icon: UserRoundCog,
+    permissions: ["employees.read", "roles.read"],
+    workspace: "team",
+  },
+  {
+    id: "organization",
+    title: "Organization settings",
+    description: "Manage company structure and business configuration.",
+    href: "/admin/erp/administration",
+    icon: Building2,
+    permissions: ["organization.read", "settings.read"],
+    workspace: "settings",
+  },
+  {
+    id: "notifications",
+    title: "Notifications",
+    description: "Open the notification center.",
+    href: "/admin/notifications",
+    icon: Bell,
+    permissions: ["admin.dashboard.read"],
+  },
+  {
+    id: "localization",
+    title: "Languages & currencies",
+    description: "Open the localization and currency settings.",
+    href: "/admin/localization",
+    icon: Activity,
+    permissions: ["settings.manage", "tours.manage"],
+  },
+  {
+    id: "maps",
+    title: "Map locations",
+    description: "Manage map and destination location data.",
+    href: "/admin/map-locations",
+    icon: MapPin,
+    permissions: ["settings.manage", "tours.manage"],
+  },
+  {
+    id: "knowledge",
+    title: "Knowledge base",
+    description: "Manage internal travel knowledge and guidance.",
+    href: "/admin/knowledge-base",
+    icon: BookOpen,
+    permissions: ["knowledge.read"],
+  },
+  {
+    id: "engagement",
+    title: "Engagement analytics",
+    description: "Review recommendation and engagement analytics.",
+    href: "/admin/recommendation-analytics",
+    icon: BarChart3,
+    permissions: ["reports.read"],
+  },
 ];
 
-const roleAccent: Record<StaffRole, string> = {
-  owner: "#f26b35",
-  admin: "#d94841",
-  manager: "#4e79a7",
-  department_manager: "#52796f",
-  finance: "#3f7f5f",
-  sales: "#c58b3c",
-  operations: "#4c6f91",
-  support: "#3f9b86",
-  marketing: "#9b6bd3",
-  customer_care: "#3f9b86",
-  staff: "#7d8a5b",
-  counsellor: "#c58b3c",
+const sectionPermissions: Record<WorkspacePermission, string[]> = {
+  overview: ["admin.dashboard.read"],
+  team: ["employees.read", "roles.read"],
+  finance: ["finance.read", "payments.read"],
+  catalogue: ["tours.read"],
+  enquiries: ["enquiries.read", "support.read"],
+  customers: ["customers.read"],
+  bookings: ["bookings.read"],
+  marketing: ["marketing.read"],
+  reports: ["reports.read"],
+  settings: ["settings.read", "organization.read"],
+  my_work: ["work.read", "admin.dashboard.read"],
+  leads: ["enquiries.read"],
+  quotes: ["sales.read", "bookings.manage"],
+  crm: ["enquiries.read", "customers.read"],
 };
 
 export default function AdminDashboard() {
   const { user, loading, isAuthenticated, logout } = useAuth();
+  const [, setLocation] = useLocation();
+
   const role = normalizeStaffRole(user?.role);
-  const allowed = isAuthenticated && Boolean(role);
-  const can = (permission: WorkspacePermission) =>
-    hasWorkspacePermission(user?.role, permission);
-  const { data, isLoading } = trpc.admin.overview.useQuery(undefined, {
-    enabled: allowed && can("overview"),
-  });
-  const { data: team } = trpc.admin.team.list.useQuery(undefined, {
-    enabled: allowed && can("team"),
-  });
-const ACTIVE_SECTION_KEY = "aerofly-admin-active-section";
+  const permissions = user?.permissions ?? [];
 
-const VALID_SECTIONS = [
-  "overview",
-  "work",
-  "sales",
-  "support",
-  "finance",
-  "catalogue",
-  "team",
-  "marketing",
-  "customers",
-  "bookings",
-  "reports",
-  "notifications",
-];
+  const canAny = (required: readonly string[]) =>
+    required.some((permission) => permissions.includes(permission));
 
-const [active, setActive] = useState(() => {
-  try {
-    const saved = localStorage.getItem(ACTIVE_SECTION_KEY);
+  const canWorkspace = (workspace: WorkspacePermission) =>
+    canAny(sectionPermissions[workspace]);
 
-    return saved && VALID_SECTIONS.includes(saved)
-      ? saved
-      : "overview";
-  } catch {
-    return "overview";
-  }
+ const visibleModules = modules.filter((module) => {
+  const hasModulePermission = module.permissions.some(
+    (permission) => permissions.includes(permission),
+  );
+
+  const hasWorkspaceAccess =
+    !module.workspace || canWorkspace(module.workspace);
+
+  return hasModulePermission && hasWorkspaceAccess;
 });
 
- useEffect(() => {
-  try {
-    localStorage.setItem(ACTIVE_SECTION_KEY, active);
-  } catch {
-    // The dashboard remains usable if browser storage is unavailable.
-  }
-}, [active]);
+  const overviewQuery = trpc.admin.overview.useQuery(undefined, {
+    enabled:
+      Boolean(isAuthenticated && role) &&
+      permissions.includes("admin.dashboard.read"),
+    retry: 1,
+  });
 
-const visibleNav = useMemo(
-  () =>
-    baseNav.filter(
-      ([, id, , permission]) =>
-        can(permission) &&
-        (id !== "coupons" ||
-          role === "owner" ||
-          role === "admin"),
-    ),
-  [user?.role],
-);
+ if (loading) {
+  return (
+    <div className="relative flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-[#f8f6f2] px-4">
+      {/* Decorative background circles */}
+      <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-[#f26b35]/[0.06] blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-[#f26b35]/[0.08] blur-3xl" />
 
-  if (loading || (allowed && isLoading))
-    return (
-      <div className="grid min-h-screen place-items-center bg-[#171817] text-[13px] text-white/60">
-        Loading AeroFly workspace…
+      <div className="relative w-full max-w-md rounded-[28px] border border-[#eee4d9] bg-[#fffdf9] px-7 py-10 text-center shadow-[0_20px_60px_rgba(80,60,40,0.07)] sm:px-10">
+        {/* Animated travel icon */}
+        <div className="relative mx-auto mb-7 flex h-20 w-20 items-center justify-center">
+          <div className="absolute inset-0 animate-ping rounded-full border border-[#f26b35]/20 [animation-duration:2.5s]" />
+          <div className="absolute inset-2 rounded-full border border-dashed border-[#f26b35]/40 animate-[spin_12s_linear_infinite]" />
+
+          <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fff0e7] text-[#f26b35] shadow-sm">
+            <svg
+              viewBox="0 0 24 24"
+              className="h-8 w-8 animate-[bounce_2s_ease-in-out_infinite]"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2.5 16.5 21 12 2.5 7.5l3 4.5-3 4.5Z" />
+              <path d="M5.5 12H21" />
+            </svg>
+          </div>
+        </div>
+
+        <p className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-[#c94d1c]">
+          AeroFly Tours
+        </p>
+
+        <p className="mx-auto mt-3 max-w-xs text-sm leading-6 text-[#77736c]">
+          Loading AeroFlyy workspace…
+          <br />
+          Just a moment while we get everything ready.
+        </p>
+
+        {/* Animated progress indicator */}
+        <div
+          className="mx-auto mt-7 h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-[#f0e8df]"
+          role="progressbar"
+          aria-label="Loading AeroFly workspace"
+          aria-valuetext="Loading"
+        >
+          <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-[#f7a16f] to-[#f26b35] animate-[loading-slide_1.5s_ease-in-out_infinite]" />
+        </div>
       </div>
-    );
-  if (!allowed || !role)
+
+      {/* Local animation for the progress bar */}
+      <style>{`
+        @keyframes loading-slide {
+          0% { transform: translateX(-110%); }
+          50% { transform: translateX(100%); }
+          100% { transform: translateX(280%); }
+        }
+      `}</style>
+    </div>
+  );
+}
+
+  if (!isAuthenticated || !user || !role) {
     return (
-      <div className="grid min-h-screen place-items-center bg-[#171817] p-6 text-center text-white">
-        <div>
-          <ShieldCheck size={30} className="mx-auto text-[#f26b35]" />
-          <h1 className="mt-5 font-['Manrope'] text-3xl font-extrabold">
-            Workspace access is restricted.
+      <div className="grid min-h-screen place-items-center bg-[#191a18] p-6 text-center text-white">
+        <div className="max-w-md">
+          <ShieldCheck className="mx-auto text-[#f26b35]" size={36} />
+          <h1 className="mt-5 text-2xl font-extrabold">
+            Workspace access restricted
           </h1>
-          <p className="mt-3 text-[13px] text-white/55">
-            Sign in with an authorised AeroFly company account to continue.
+          <p className="mt-3 text-sm text-white/60">
+            Sign in with an authorized AeroFlyy staff account.
           </p>
-          <Link href="/" className="btn btn-primary mt-7">
-            Back to public site
+          <Link href="/" className="mt-6 inline-block text-[#f26b35]">
+            Return to website
           </Link>
         </div>
       </div>
     );
+  }
 
+  const stats = overviewQuery.data?.stats;
 
-  const stats = data?.stats;
-  const accent = roleAccent[role];
-  const roleLabel = STAFF_ROLE_LABELS[role];
-  const roleDescription = STAFF_ROLE_DESCRIPTIONS[role];
-  const showWorkspace = active === "overview" || active === "work";
+  const metricCards = [
+    {
+      label: "Total enquiries",
+      value: stats?.enquiries,
+      permission: "enquiries.read",
+    },
+    {
+      label: "Active bookings",
+      value: stats?.activeBookings,
+      permission: "bookings.read",
+    },
+    {
+      label: "Published tours",
+      value: stats?.publishedTours,
+      permission: "tours.read",
+    },
+    {
+      label: "Tracked revenue",
+      value: stats?.revenue,
+      permission: "finance.read",
+      money: true,
+    },
+  ].filter((metric) => permissions.includes(metric.permission));
 
   return (
-    <div className="min-h-screen bg-[#f4f4f1] text-[#222321]">
-<aside className="fixed inset-y-0 left-0 hidden w-[264px] flex-col overflow-hidden bg-[#191a18] text-white lg:flex">        <div className="flex h-[78px] items-center gap-3 border-b border-white/10 px-6">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-[#f26b35] font-black italic">
-            A
-          </span>
-          <div>
-            <div className="font-['Manrope'] text-[15px] font-extrabold">
-              AeroFly Workspace
-            </div>
-            <div className="text-[9px] font-bold uppercase tracking-[.15em] text-white/35">
-              Company operations
+    <div className="min-h-screen bg-[#FCFBF8] text-[#222321]">
+      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-[#191a18] text-white lg:flex">
+        <div className="border-b border-white/20 p-6">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 place-items-center rounded-xl bg-[#f26b35] font-black">
+              A
+            </span>
+            <div>
+              <h1 className="font-extrabold">AeroFlyy Tours</h1>
+              <p className="mt-1 text-xs text-white/50">
+                Company workspace
+              </p>
             </div>
           </div>
         </div>
-<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-6">          <div className="px-3 text-[10px] font-bold uppercase tracking-[.15em] text-white/35">
-            Your workspace
-          </div>
-          <nav className="mt-3 space-y-1">
-            {visibleNav.map(([label, id, Icon]) => (
-  <button
-    key={id}
-    onClick={() => {
-      if (id === "crm") {
-        window.location.assign("/admin/crm");
-      } else if (id === "notifications") {
-        window.location.assign("/admin/notifications");
-      } else if (id === "campaigns") {
-        window.location.assign("/admin/marketing/campaigns");
-      } else if (id === "bookings") {
-        window.location.assign("/admin/booking-history");
-      } else {
-        setActive(id);
-      }
-    }}
-    className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[12px] font-semibold transition ${
-      active === id
-        ? "bg-white/10 text-white"
-        : "text-white/55 hover:bg-white/5 hover:text-white"
-    }`}
-  >
-    <Icon size={16} />
-    {label}
-  </button>
-  
-))}
-          </nav>
-          <div className="mx-3 border-t border-white/30 mt-4 mb-4"/>
-          <div className="mt-auto shrink-0 border-t border-white/10 bg-[#191a18] p-4 rounded-lg bg-white/5 p-3 ">          
-            <div className="flex items-center justify-between">
-              <div className="text-[10px] uppercase tracking-[.14em] text-white/35">
-                Signed in as
-              </div>
-              <span
-                className="rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-[.1em]"
-                style={{ backgroundColor: `${accent}25`, color: accent }}
-              >
-                {roleLabel}
-              </span>
-            </div>
-            <div className="mt-2 truncate text-[12px] font-semibold">
-              {user?.name ?? "AeroFly team member"}
-            </div>
-            <div className="mt-1 truncate text-[10px] text-white/40">
-              {user?.email ?? "Company account"}
-            </div>
-            <button
-            onClick={() => logout()}
-            className="mt-4 flex items-center gap-2 text-[12px] font-semibold text-red-400 hover:text-red-500"
+
+        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto scrollbar-hide p-4">
+          <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-widest text-white/40">
+            Workspace
+          </p>
+
+          <button
+            type="button"
+            onClick={() => setLocation("/admin")}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm font-semibold hover:bg-white/10"
           >
-            <LogOut size={14} /> Sign out
+            <LayoutDashboard size={17} />
+            Overview
           </button>
-          </div>
+
+          {visibleModules.map((module) => {
+            const Icon = module.icon;
+
+            return (
+              <Link
+                key={module.id}
+                href={module.href}
+                className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white"
+              >
+                <Icon size={17} />
+                <span>{module.title}</span>
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="border-t border-white/20 p-4">
+          <p className="truncate text-md font-bold">
+            {user.name ?? user.email ?? "AeroFly staff"}
+          </p>
+          <p className="mt-1 text-xs text-white/50">
+            {STAFF_ROLE_LABELS[role]}
+          </p>
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="mt-4 flex items-center gap-2 text-sm text-red-500 hover:text-red-200"
+          >
+            <LogOut size={16} />
+            Sign out
+          </button>
         </div>
       </aside>
-      <main className="lg:pl-[264px]">
-        <header className="flex min-h-[78px] items-center justify-between gap-4 border-b border-[#deded9] bg-white px-5 py-4 sm:px-8">
+
+      <main className="min-w-0 lg:pl-64">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#deded9] bg-white px-5 py-5 sm:px-8">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-[.15em] text-[#92928b]">
-              AeroFly Tours / Company workspace
-            </div>
-            <h1 className="mt-1 font-['Manrope'] text-xl font-extrabold">
-              Good morning, {user?.name?.split(" ")[0] ?? "team"}.
-            </h1>
+            <p className="text-xs font-bold uppercase tracking-widest text-[#92928b]">
+              AeroFlyy Tours / Administration
+            </p>
+            <h2 className="mt-1 text-xl font-extrabold">
+              {STAFF_ROLE_LABELS[role]} dashboard
+            </h2>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden rounded-full border border-[#deded9] px-3 py-2 text-[11px] font-bold text-[#6d6d66] sm:block">
-              {roleLabel} workspace
-            </span>
+
+          <div className="flex flex-wrap gap-2">
             <Link
               href="/admin/erp"
-              className="text-[12px] font-bold text-[#c94d1c] hover:text-[#f26b35]"
+              className="rounded-lg border border-[#deded9] px-3 py-2 text-sm font-semibold hover:border-[#f26b35]"
             >
-              View ERP <ChevronRight size={13} className="inline" />
+              ERP
             </Link>
-             <Link
-              href="/admin/knowledge-base"
-              className="text-[12px] font-bold text-[#c94d1c] hover:text-[#f26b35]"
-            >
-              Knowledge Base <ChevronRight size={13} className="inline" />
-            </Link>
-           {user?.permissions?.includes("reports.read") && (
-  <Link
-    href="/admin/recommendation-analytics"
-    className="mt-2 flex items-center gap-3 rounded-lg px-3 py-3 text-[12px] font-semibold text-white/70 transition hover:bg-white/5 hover:text-white"
-  >
-    <BarChart3 size={16} />
-    Engagement analytics
-  </Link>
-)}
-
-{(
-  user?.permissions?.includes("tours.manage") ||
-  user?.permissions?.includes("knowledge.manage") ||
-  user?.permissions?.includes("settings.manage")
-) && (
-  <Link href="/admin/localization">
-    Languages, translations & currencies
-  </Link>
-)}
-
-{(user?.permissions?.includes("settings.manage") ||
-  user?.permissions?.includes("tours.manage")) && (
-  <Link
-    href="/admin/map-locations"
-    className="flex items-center gap-3 rounded-lg px-3 py-3 text-[12px] font-semibold text-white/70 transition hover:bg-white/5 hover:text-white"
-  >
-    <MapPin size={16} />
-    Map locations
-  </Link>
-)}
             <Link
               href="/"
-              className="text-[12px] font-bold text-[#c94d1c] hover:text-[#f26b35]"
+              className="rounded-lg bg-[#f26b35] px-3 py-2 text-sm font-bold text-white hover:bg-[#d95724]"
             >
-              View public site <ChevronRight size={13} className="inline" />
+              Public website
             </Link>
           </div>
         </header>
-        <div className="p-5 sm:p-8">
-          <section className="mb-7 rounded-2xl border border-[#ead8cc] bg-[#fff8f3] p-5 sm:p-6">
-            <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+
+        <div className="p-4 sm:p-8">
+          <section className="mb-7 rounded-2xl border border-[#ead8cc] bg-[#fff8f3] p-6">
+            <div className="flex flex-wrap items-start justify-between gap-5">
               <div>
-                <div
-                  className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em]"
-                  style={{ color: accent }}
-                >
-                  <ShieldCheck size={14} /> {roleLabel} operating view
-                </div>
-                <h2 className="mt-2 font-['Manrope'] text-2xl font-extrabold tracking-[-.04em]">
+                <p className="text-xs font-bold uppercase tracking-widest text-[#c94d1c]">
+                  Company operations
+                </p>
+                <h3 className="mt-2 text-2xl font-extrabold">
                   {role === "owner"
-                    ? "The whole company, in one clear view."
-                    : `Your ${roleLabel.toLowerCase()} desk, focused on the work that matters.`}
-                </h2>
-                <p className="mt-2 max-w-[680px] text-[13px] leading-6 text-[#77736c]">
-                  {roleDescription}. Access is controlled by server-side
-                  permissions, so each team member sees the right tools without
-                  losing the shared company context.
+                    ? "Your company, in one place."
+                    : "Your workspace, connected."}
+                </h3>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-[#77736c]">
+                  {STAFF_ROLE_DESCRIPTIONS[role]}. Available modules are
+                  determined by your database-assigned permissions.
                 </p>
               </div>
-              <div
-                className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white text-2xl font-black italic shadow-sm"
-                style={{ color: accent }}
-              >
+              <span className="grid size-12 place-items-center rounded-xl bg-white text-xl font-black text-[#f26b35]">
                 A
-              </div>
+              </span>
             </div>
           </section>
-          {showWorkspace && (
-            <>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <Metric
-                  label="Total enquiries"
-                  value={String(stats?.enquiries ?? 0)}
-                  trend={`${stats?.newEnquiries ?? 0} new`}
-                  accent={accent}
-                />
-                <Metric
-                  label="Active bookings"
-                  value={String(stats?.activeBookings ?? 0)}
-                  trend="Confirmed & paid"
-                  accent={accent}
-                />
-                <Metric
-                  label="Published tours"
-                  value={String(stats?.publishedTours ?? 0)}
-                  trend="Public catalogue"
-                  accent={accent}
-                />
-                <Metric
-                  label={
-                    role === "marketing"
-                      ? "Published stories"
-                      : "Revenue tracked"
-                  }
-                  value={
-                    role === "marketing"
-                      ? "—"
-                      : `₹${Number(stats?.revenue ?? 0).toLocaleString("en-IN")}`
-                  }
-                  trend={
-                    role === "marketing"
-                      ? "Content workspace"
-                      : "Successful payments"
-                  }
-                  accent={accent}
-                />
-              </div>
-              <div className="mt-7 grid gap-6 xl:grid-cols-[1.25fr_.75fr]">
-                <section
-                  id="enquiries"
-                  className="rounded-xl border border-[#deded9] bg-white"
+
+          {permissions.includes("admin.dashboard.read") && (
+            <section aria-labelledby="overview-heading">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 id="overview-heading" className="text-lg font-extrabold">
+                    Overview
+                  </h3>
+                  <p className="mt-1 text-sm text-[#77736c]">
+                    Current business metrics available to your account.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void overviewQuery.refetch()}
+                  className="rounded-lg border border-[#deded9] bg-white px-4 py-2 text-sm font-semibold hover:border-[#f26b35]"
                 >
-                  <div className="flex items-center justify-between border-b border-[#ecece8] px-5 py-4">
-                    <div>
-                      <h2 className="font-['Manrope'] text-[16px] font-extrabold">
-                        {role === "counsellor"
-                          ? "Leads ready for qualification"
-                          : role === "marketing"
-                            ? "Catalogue and campaign signals"
-                            : "Enquiry pipeline"}
-                      </h2>
-                      <p className="mt-1 text-[11px] text-[#92928b]">
-                        {role === "customer_care"
-                          ? "Customer requests needing a response"
-                          : "Latest company activity"}
-                      </p>
-                    </div>
-                    <button className="rounded-md border border-[#deded9] px-3 py-2 text-[11px] font-bold text-[#5d5d57]">
-                      Export view
-                    </button>
-                  </div>
-                  {data?.enquiries?.length ? (
-                    <div className="divide-y divide-[#ecece8]">
-                      {data.enquiries.slice(0, 8).map((item) => (
-                        <div
-                          key={item.id}
-                          className="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_1.2fr_auto] sm:items-center"
-                        >
-                          <div>
-                            <div className="text-[13px] font-bold">
-                              {item.name}
-                            </div>
-                            <div className="mt-1 text-[11px] text-[#92928b]">
-                              {item.reference} · {item.email}
-                            </div>
-                          </div>
-                          <div className="text-[12px] text-[#5d5d57]">
-                            {item.destination ?? "Custom trip"}
-                            <span className="mx-2 text-[#c5c5be]">·</span>
-                            {item.travelDates ?? "Dates pending"}
-                          </div>
-                          <span
-                            className={`w-fit rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.1em] ${item.status === "new" ? "bg-[#fff0e8] text-[#c94d1c]" : "bg-[#eef1ec] text-[#437044]"}`}
-                          >
-                            {item.status}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="p-10 text-center text-[13px] text-[#92928b]">
-                      No enquiries in the pipeline yet.
-                    </div>
-                  )}
-                </section>
-                <section className="rounded-xl border border-[#deded9] bg-white p-5">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h2 className="font-['Manrope'] text-[16px] font-extrabold">
-                        Your next actions
-                      </h2>
-                      <p className="mt-1 text-[11px] text-[#92928b]">
-                        A focused queue for today
-                      </p>
-                    </div>
-                    <CircleDollarSign size={18} style={{ color: accent }} />
-                  </div>
-                  <div className="mt-6 space-y-3">
-                    {actionCards(role).map(([label, copy]) => (
-                      <button
-                        key={label}
-                        onClick={() =>
-                          setActive(
-                            role === "marketing"
-                              ? "marketing"
-                              : role === "counsellor"
-                                ? "enquiries"
-                                : "work",
-                          )
-                        }
-                        className="flex w-full items-center justify-between rounded-lg border border-[#ecece8] p-4 text-left transition hover:border-[#f2b59a] hover:bg-[#fff9f5]"
+                  Refresh data
+                </button>
+              </div>
+
+              {overviewQuery.isLoading && (
+                <p className="rounded-xl border bg-white p-5 text-sm text-[#77736c]">
+                  Loading overview metrics…
+                </p>
+              )}
+
+              {overviewQuery.error && (
+                <div
+                  role="alert"
+                  className="mb-5 rounded-xl border border-red-200 bg-red-50 p-5"
+                >
+                  <p className="font-bold text-red-900">
+                    Overview data could not be loaded.
+                  </p>
+                  <p className="mt-2 text-sm text-red-800">
+                    {overviewQuery.error.message}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void overviewQuery.refetch()}
+                    className="mt-3 text-sm font-bold text-red-900 underline"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {!overviewQuery.isLoading &&
+                !overviewQuery.error &&
+                overviewQuery.data && (
+                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {metricCards.map((metric) => (
+                      <article
+                        key={metric.label}
+                        className="rounded-xl border border-[#deded9] bg-white p-5"
                       >
-                        <span>
-                          <span className="block text-[13px] font-bold">
-                            {label}
-                          </span>
-                          <span className="mt-1 block text-[11px] text-[#92928b]">
-                            {copy}
-                          </span>
-                        </span>
-                        <ChevronRight size={15} className="text-[#92928b]" />
-                      </button>
+                        <p className="text-sm text-[#77736c]">
+                          {metric.label}
+                        </p>
+                        <p className="mt-3 text-2xl font-extrabold">
+                          {metric.value == null
+                            ? "—"
+                            : metric.money
+                              ? `₹${Number(metric.value).toLocaleString("en-IN")}`
+                              : Number(metric.value).toLocaleString("en-IN")}
+                        </p>
+                      </article>
                     ))}
                   </div>
-                </section>
+                )}
+            </section>
+          )}
+
+          <section className="mt-9">
+            <div className="mb-5">
+              <h3 className="text-lg font-extrabold">
+                Your available modules
+              </h3>
+              <p className="mt-1 text-sm text-[#77736c]">
+                Select a module to open its actual workspace.
+              </p>
+            </div>
+
+            {visibleModules.length === 0 ? (
+              <div className="rounded-xl border border-[#deded9] bg-white p-8">
+                <p className="font-bold">No modules are available.</p>
+                <p className="mt-2 text-sm text-[#77736c]">
+                  Your account currently has no matching module permissions.
+                  Ask your organization owner to review your access.
+                </p>
               </div>
-            </>
-          )}
-          {active === "sales" && can("quotes") && <AdminSalesWorkspace />}
-          {active === "support" && can("enquiries") && (
-            <AdminSupportWorkspace />
-          )}
-          {active === "finance" && can("finance") && <AdminFinanceWorkspace />}
-          {active === "catalogue" && can("catalogue") && (
-  <TourCatalogueWorkspace />
-)}
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {visibleModules.map((module) => {
+                  const Icon = module.icon;
 
-{active === "coupons" &&
-  can("marketing") &&
-  (role === "owner" || role === "admin") && (
-    <AdminCouponWorkspace />
-  )}
+                  return (
+                    <Link
+                      key={module.id}
+                      href={module.href}
+                      className="group rounded-xl border border-[#deded9] bg-white p-5 transition hover:-translate-y-0.5 hover:border-[#f26b35] hover:shadow-sm"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="grid size-10 place-items-center rounded-xl bg-[#fff0e8] text-[#c94d1c]">
+                          <Icon size={19} />
+                        </span>
+                        <ArrowRight
+                          size={17}
+                          className="text-[#92928b] transition group-hover:translate-x-1 group-hover:text-[#c94d1c]"
+                        />
+                      </div>
+                      <h4 className="mt-4 font-bold">{module.title}</h4>
+                      <p className="mt-2 text-sm leading-6 text-[#77736c]">
+                        {module.description}
+                      </p>
+                      <span className="mt-4 inline-flex text-sm font-bold text-[#c94d1c]">
+                        Open workspace
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </section>
 
-
-        {active === "bookings" && can("bookings") && (
-          <AdminBookingsWorkspace />
-        )}
-
-
-          {active === "team" && can("team") && (
-            <TeamPanel members={team ?? []} />
-          )}
-          {active === "marketing" && can("marketing") && (
-            <RolePanel
-              title="Marketing command centre"
-              copy="Plan campaigns, keep the public catalogue fresh, and review which stories are bringing customers into the travel desk."
-              cards={[
-                "Campaign calendar",
-                "Featured tour rotation",
-                "Journal publishing",
-                "Traffic & enquiry attribution",
-              ]}
-              accent={accent}
-            />
-          )}
-          {active === "customers" && can("customers") && (
-            <RolePanel
-              title="Customer relationship desk"
-              copy="A shared view of customer context, follow-ups, service quality and returning traveller opportunities."
-              cards={[
-                "Customer profiles",
-                "Follow-up reminders",
-                "Service recovery",
-                "Repeat traveller notes",
-              ]}
-              accent={accent}
-            />
-          )}
-       
-          {active === "reports" && can("reports") && (
-            <RolePanel
-              title="Performance & reports"
-              copy="Give the leadership team a clean operating picture across enquiries, conversion, catalogue and service delivery."
-              cards={[
-                "Enquiry conversion",
-                "Revenue by destination",
-                "Team response time",
-                "Campaign performance",
-              ]}
-              accent={accent}
-            />
-          )}
+          <section className="mt-8 flex flex-wrap gap-3">
+            {permissions.includes("organization.read") && (
+              <Link
+                href="/admin/erp/administration"
+                className="inline-flex items-center gap-2 rounded-lg border border-[#deded9] bg-white px-4 py-3 text-sm font-semibold hover:border-[#f26b35]"
+              >
+                <Building2 size={16} />
+                Organization administration
+              </Link>
+            )}
+            {permissions.includes("audit.read") && (
+              <Link
+                href="/admin/erp/administration"
+                className="inline-flex items-center gap-2 rounded-lg border border-[#deded9] bg-white px-4 py-3 text-sm font-semibold hover:border-[#f26b35]"
+              >
+                <ShieldCheck size={16} />
+                Access and audit administration
+              </Link>
+            )}
+          </section>
         </div>
       </main>
-    </div>
-  );
-}
 
-function actionCards(role: StaffRole) {
-  if (role === "marketing")
-    return [
-      [
-        "Refresh featured tours",
-        "Keep the public collection aligned with current campaigns",
-      ],
-      ["Review content queue", "Move the next travel story toward publication"],
-      [
-        "Check campaign signals",
-        "Spot destinations that need a stronger message",
-      ],
-    ];
-  if (role === "counsellor")
-    return [
-      ["Qualify new leads", "Understand intent, budget and travel readiness"],
-      [
-        "Prepare a quotation",
-        "Turn a good conversation into a clear next step",
-      ],
-      ["Follow up today", "Keep warm prospects moving without pressure"],
-    ];
-  if (role === "customer_care")
-    return [
-      [
-        "Respond to new enquiries",
-        "Make every customer feel quickly looked after",
-      ],
-      ["Check active bookings", "Surface anything that needs a service touch"],
-      ["Log a follow-up", "Keep the customer context visible to the team"],
-    ];
-  if (role === "manager")
-    return [
-      ["Review team queue", "Balance priority work across the travel desk"],
-      ["Approve catalogue changes", "Keep packages accurate and sellable"],
-      [
-        "Check daily performance",
-        "Spot blockers before they become customer issues",
-      ],
-    ];
-  if (role === "owner")
-    return [
-      ["Review company pulse", "See the complete operating picture"],
-      ["Manage team access", "Keep roles and responsibilities clear"],
-      [
-        "Review financial signals",
-        "Understand conversion and revenue movement",
-      ],
-    ];
-  return [
-    ["Open assigned work", "See the next tasks handed to you"],
-    ["Support an enquiry", "Add context and move the request forward"],
-    ["Create a handoff", "Make the next team action unambiguous"],
-  ];
-}
-
-function Metric({
-  label,
-  value,
-  trend,
-  accent,
-}: {
-  label: string;
-  value: string;
-  trend: string;
-  accent: string;
-}) {
-  return (
-    <div className="rounded-xl border border-[#deded9] bg-white p-5">
-      <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[.14em] text-[#92928b]">
-        <span>{label}</span>
-        <span
-          className="h-2 w-2 rounded-full"
-          style={{ backgroundColor: accent }}
-        />
-      </div>
-      <div className="mt-5 font-['Manrope'] text-3xl font-extrabold tracking-[-.05em]">
-        {value}
-      </div>
-      <div className="mt-2 text-[11px] font-semibold text-[#6b886c]">
-        {trend}
-      </div>
-    </div>
-  );
-}
-
-function RolePanel({
-  title,
-  copy,
-  cards,
-  accent,
-}: {
-  title: string;
-  copy: string;
-  cards: string[];
-  accent: string;
-}) {
-  return (
-    <section className="mt-7 rounded-xl border border-[#deded9] bg-white p-6 sm:p-8">
-      <div className="max-w-2xl">
-        <div
-          className="text-[10px] font-bold uppercase tracking-[.16em]"
-          style={{ color: accent }}
+      <nav
+        aria-label="Mobile admin navigation"
+        className="fixed inset-x-0 bottom-0 z-40 flex gap-2 overflow-x-auto border-t border-[#deded9] bg-white p-3 lg:hidden"
+      >
+        <button
+          type="button"
+          onClick={() => setLocation("/admin")}
+          className="flex shrink-0 items-center gap-2 rounded-lg bg-[#fff0e8] px-3 py-2 text-xs font-bold text-[#c94d1c]"
         >
-          Workspace module
-        </div>
-        <h2 className="mt-3 font-['Manrope'] text-2xl font-extrabold">
-          {title}
-        </h2>
-        <p className="mt-2 text-[13px] leading-6 text-[#77736c]">{copy}</p>
-      </div>
-      <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((card) => (
-          <div key={card} className="rounded-xl border border-[#ecece8] p-4">
-            <div
-              className="grid h-9 w-9 place-items-center rounded-lg bg-[#f7f5f1]"
-              style={{ color: accent }}
-            >
-              <BriefcaseBusiness size={16} />
-            </div>
-            <div className="mt-4 text-[13px] font-bold">{card}</div>
-            <div className="mt-1 text-[11px] text-[#92928b]">
-              Module ready for workflow configuration
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
+          <LayoutDashboard size={15} />
+          Overview
+        </button>
+        {visibleModules.map((module) => {
+          const Icon = module.icon;
 
-function TeamPanel({
-  members,
-}: {
-  members: Array<{
-    id: number;
-    name: string | null;
-    email: string | null;
-    role: string;
-    lastSignedIn: Date;
-    createdAt: Date;
-  }>;
-}) {
-  const utils = trpc.useUtils();
-  const updateRole = trpc.admin.team.updateRole.useMutation({
-    onSuccess: () => utils.admin.team.list.invalidate(),
-  });
-  return (
-    <section className="mt-7 rounded-xl border border-[#deded9] bg-white">
-      <div className="border-b border-[#ecece8] px-5 py-5 sm:px-7">
-        <div className="text-[10px] font-bold uppercase tracking-[.16em] text-[#f26b35]">
-          Governance
-        </div>
-        <h2 className="mt-2 font-['Manrope'] text-2xl font-extrabold">
-          Team & access
-        </h2>
-        <p className="mt-2 max-w-2xl text-[13px] leading-6 text-[#77736c]">
-          Give every AeroFly account a clear operating lane. Role changes are
-          enforced server-side and reflected across the workspace on the next
-          request.
-        </p>
-      </div>
-      <div className="divide-y divide-[#ecece8]">
-        {members.length ? (
-          members.map((member) => {
-            const selected = member.role === "admin" ? "owner" : member.role;
-            return (
-              <div
-                key={member.id}
-                className="flex flex-col justify-between gap-4 px-5 py-4 sm:flex-row sm:items-center sm:px-7"
-              >
-                <div>
-                  <div className="text-[13px] font-bold">
-                    {member.name ?? "Unnamed account"}
-                  </div>
-                  <div className="mt-1 text-[11px] text-[#92928b]">
-                    {member.email ?? "No email"} · Last active{" "}
-                    {new Date(member.lastSignedIn).toLocaleDateString()}
-                  </div>
-                </div>
-                <select
-                  value={selected}
-                  onChange={(event) =>
-                    updateRole.mutate({
-                      id: member.id,
-                      role: event.target
-                        .value as (typeof ASSIGNABLE_ROLES)[number],
-                    })
-                  }
-                  className="field w-full text-[12px] sm:w-[210px]"
-                >
-                  {ASSIGNABLE_ROLES.map((role) => (
-                    <option key={role} value={role}>
-                      {ASSIGNABLE_ROLE_LABELS[role]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            );
-          })
-        ) : (
-          <div className="p-10 text-center text-[13px] text-[#92928b]">
-            No accounts have been provisioned yet.
-          </div>
-        )}
-      </div>
-    </section>
+          return (
+            <Link
+              key={module.id}
+              href={module.href}
+              className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-[#55554f] hover:bg-[#f4f4f1]"
+            >
+              <Icon size={15} />
+              {module.title}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
   );
 }

@@ -9,6 +9,8 @@ import {
   RotateCcw,
   Send,
   X,
+  MessageCircle,
+  Mail,
 } from "lucide-react";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
@@ -50,7 +52,7 @@ type AIResponse = {
 const welcomeMessage: ChatMessage = {
   role: "assistant",
   content:
-    "Welcome to the AeroFly travel desk! ✈️ Tell me where you'd like to go, your budget, travel dates, or preferred travel style. I'll help you explore our published tours and plan your next step.",
+    "Welcome to the AeroFlyy travel desk! ✈️ Tell me where you'd like to go, your budget, travel dates, or preferred travel style. I'll help you explore our published tours and plan your next step.",
 };
 
 export default function FloatingTravelConcierge() {
@@ -59,9 +61,12 @@ export default function FloatingTravelConcierge() {
   const [busy, setBusy] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([welcomeMessage]);
+  const [contactMenuOpen, setContactMenuOpen] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const AeroFlyy_WHATSAPP_NUMBER = "919970755684";
+  const AeroFlyy_EMAIL = "aeroflyytours@gmail.com";
 
   useEffect(() => {
     if (isOpen) {
@@ -237,7 +242,7 @@ export default function FloatingTravelConcierge() {
         {
           role: "assistant",
           content: fallbackTours.length
-            ? "The AI assistant couldn't answer just now, so I've searched the published AeroFly catalogue instead. These are catalogue matches, not confirmed departures. Please contact our team to verify dates and final prices."
+            ? "The AI assistant couldn't answer just now, so I've searched the published AeroFlyy catalogue instead. These are catalogue matches, not confirmed departures. Please contact our team to verify dates and final prices."
             : "The AI assistant and catalogue search are temporarily unavailable. You can browse our published tours or send a custom request to our travel team.",
           tours: fallbackTours,
         },
@@ -250,10 +255,11 @@ export default function FloatingTravelConcierge() {
   }
 
   return (
-    <div className="fixed bottom-5 right-4 z-[100] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
+<div
+  className="fixed bottom-5 right-4 z-[100] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
       {isOpen && (
         <section
-          aria-label="AeroFly Travel Concierge"
+          aria-label="AeroFlyy Travel Concierge"
           className="flex h-[min(640px,calc(100dvh-112px))] w-[min(390px,calc(100vw-24px))] flex-col overflow-hidden rounded-[24px] border border-[#eadfd6] bg-white shadow-[0_24px_80px_rgba(31,29,26,.24)]"
         >
           {/* Branded header */}
@@ -267,7 +273,7 @@ export default function FloatingTravelConcierge() {
 
             <div className="min-w-0 flex-1">
               <div className="truncate font-['Manrope'] text-sm font-extrabold">
-                AeroFly Travel Concierge
+                AeroFlyy Travel Concierge
               </div>
               <div className="mt-1 flex items-center gap-1.5 text-[11px] text-white/85">
                 <span className="h-1.5 w-1.5 rounded-full bg-white" />
@@ -367,7 +373,7 @@ export default function FloatingTravelConcierge() {
                           <p className="mt-1 text-[10px] text-[#77736c]">
                             {tour.destination
                               ? `${tour.destination.name}, ${tour.destination.country}`
-                              : "AeroFly tour"}
+                              : "AeroFlyy tour"}
                           </p>
                           <p className="mt-1 text-[10px] text-[#77736c]">
                             {tour.durationDays} days · {tour.durationNights} nights
@@ -392,7 +398,7 @@ export default function FloatingTravelConcierge() {
             {busy && (
               <div className="flex items-center gap-2 pl-9 text-[11px] text-[#92928b]">
                 <Loader2 size={14} className="animate-spin text-[#f26b35]" />
-                Checking the AeroFly catalogue…
+                Checking the AeroFlyy catalogue…
               </div>
             )}
 
@@ -433,7 +439,7 @@ export default function FloatingTravelConcierge() {
               maxLength={1200}
               onChange={(event) => setMessage(event.target.value)}
               placeholder="Where would you like to go?"
-              aria-label="Message the AeroFly travel assistant"
+              aria-label="Message the AeroFlyy travel assistant"
               disabled={busy}
             />
             <button
@@ -456,33 +462,110 @@ export default function FloatingTravelConcierge() {
         </section>
       )}
 
-     {/* Floating travel-themed toggle */}
-<button
-  type="button"
-  onClick={() => setIsOpen((current) => !current)}
-  aria-label={isOpen ? "Close AeroFly travel chat" : "Open AeroFly travel chat"}
-  aria-expanded={isOpen}
-  // title="Chat with AeroFly"
-  className={`group relative flex h-14 items-center justify-center rounded-full border border-white/25 bg-[#f26b35] text-white shadow-[0_10px_35px_rgba(194,76,30,.38)] transition-all duration-300 hover:bg-[#d95624] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f26b35]/30 ${
-    isOpen ? "w-14" : "w-14 hover:w-48"
-  }`}
+{/* Floating contact menu */}
+<div className="relative flex flex-col items-end gap-3"
+onMouseLeave={() => setContactMenuOpen(false)}
 >
-  {!isOpen ? <Plane
-    size={23}
-    className="shrink-0 transition-transform duration-300 group-hover:-rotate-16"
-  /> : (
-    <X
-    size={23}
-    className="shrink-0 transition-transform duration-300 hover:scale-120"
-  />
-  )}
 
-  {!isOpen && (
-    <span className="max-w-0 shrink-0 overflow-hidden whitespace-nowrap text-sm font-semibold opacity-0 transition-all duration-300 group-hover:ml-2 group-hover:max-w-36 group-hover:opacity-100">
-      Chat with AeroFly
-    </span>
-  )}
-</button>
-    </div>
+  {/* Three contact options */} 
+  
+<div
+  className={`flex flex-col items-end gap-2 transition-all duration-200 ${
+    !isOpen && contactMenuOpen
+      ? "translate-y-0 opacity-100"
+      : "hidden"
+  }`}
+  aria-hidden={!contactMenuOpen || isOpen}
+>
+
+    {/* WhatsApp */}
+    <a
+  href={`https://wa.me/${AeroFlyy_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    "Hello AeroFly Tours! I would like help planning my trip."
+  )}`}
+  target="_blank"
+  rel="noopener noreferrer"
+  onClick={() => setContactMenuOpen(false)}
+  className="flex w-48 items-center gap-3 rounded-full bg-white px-4 py-3 text-sm font-semibold text-[#242422] shadow-lg transition hover:bg-[#e8f7ed]"
+>
+  <MessageCircle size={20} className="text-[#168344]" />
+  <span>WhatsApp</span>
+  <ArrowRight size={15} className="ml-auto text-[#168344]" />
+</a>
+
+    {/* Email */}
+  
+<a
+  href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+    AeroFlyy_EMAIL
+  )}&su=${encodeURIComponent(
+    "Travel enquiry - AeroFly Tours"
+  )}&body=${encodeURIComponent(
+    "Hello AeroFly Tours,\n\nI would like assistance with planning a trip.\n\nThank you."
+  )}`}
+  target="_blank"
+  rel="noopener noreferrer"
+  onClick={() => setContactMenuOpen(false)}
+  className="flex w-48 items-center gap-3 rounded-full bg-white px-4 py-3 text-sm font-semibold text-[#242422] shadow-lg transition hover:bg-[#fff0e8]"
+>
+  <Mail size={20} className="text-[#c94d1c]" />
+  <span>Email us</span>
+  <ArrowRight size={15} className="ml-auto text-[#c94d1c]" />
+</a>
+
+
+    {/* Existing AI chatbot */}
+    <button
+      type="button"
+      onClick={() => {
+        setIsOpen(true);
+        setContactMenuOpen(false);
+      }}
+      tabIndex={!isOpen && contactMenuOpen ? 0 : -1}
+      className="flex w-48 items-center gap-3 rounded-full border border-white bg-white px-4 py-3 text-left text-sm font-semibold text-[#242422] shadow-lg transition hover:-translate-x-1 hover:bg-[#fff0e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f26b35]"
+    >
+      <Bot size={20} className="text-[#c94d1c]" />
+      <span>Chat with us</span>
+      <ArrowRight size={15} className="ml-auto text-[#c94d1c]" />
+    </button>
+  </div>
+
+  {/* Main floating button */}
+  <button
+    type="button"
+    onMouseEnter={() => setContactMenuOpen(true)}
+      onFocus={() => setContactMenuOpen(true)}
+    onClick={() => {
+      if (isOpen) {
+        setIsOpen(false);
+        setContactMenuOpen(false);
+      } else {
+        // Also makes the menu usable on touchscreens.
+        setContactMenuOpen((current) => !current);
+      }
+    }}
+    aria-label={
+      isOpen
+        ? "Close AeroFlyy travel chat"
+        : contactMenuOpen
+          ? "Close contact options"
+          : "Open AeroFlyy contact options"
+    }
+    aria-expanded={!isOpen && contactMenuOpen}
+    className="group relative flex h-14 w-14 items-center justify-center rounded-full border border-white/25 bg-[#f26b35] text-white shadow-[0_10px_35px_rgba(194,76,30,.38)] transition-all duration-300 hover:bg-[#d95624] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f26b35]/30"
+  >
+    {isOpen ? (
+      <X size={23} />
+    ) : contactMenuOpen ? (
+      <X size={23} className="transition-transform duration-200" />
+    ) : (
+      <Plane
+        size={23}
+        className="transition-transform duration-300 group-hover:-rotate-12"
+      />
+    )}
+  </button>
+</div>
+</div>
   );
 }

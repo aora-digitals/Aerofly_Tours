@@ -21,6 +21,8 @@ import EnquiryModal from "@/components/site/EnquiryModal";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import DirectBookingModal from "@/components/site/DirectBookingModal";
+import CustomerCareBooking from "@/components/site/CustomerCareBooking";
+
 import {
   addToWishlist,
   isTourWishlisted,
@@ -46,7 +48,8 @@ const {
 const viewMutation = trpc.content.recordTourView.useMutation();
 
 const [enquiryOpen, setEnquiryOpen] = useState(false);
-const { format, currency } = useCurrency();
+const [careOpen, setCareOpen] = useState(false);
+const { format, currency,convert } = useCurrency();
 const { user, isAuthenticated } = useAuth();
 const [wishlisted, setWishlisted] = useState(false);
 const [wishlistBusy, setWishlistBusy] = useState(false);
@@ -174,6 +177,47 @@ usePageMeta({
     ),
   [tour?.imageUrl, gallery],
 );
+
+
+useEffect(() => {
+  if (!galleryOpen || galleryImages.length <= 1) return;
+
+  const handleGalleryKeyDown = (event: KeyboardEvent) => {
+    // Don't intercept keyboard input inside form controls.
+    const target = event.target as HTMLElement | null;
+    if (
+      target?.tagName === "INPUT" ||
+      target?.tagName === "TEXTAREA" ||
+      target?.isContentEditable
+    ) {
+      return;
+    }
+
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      showPreviousImage();
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      showNextImage();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      setGalleryOpen(false);
+    }
+  };
+
+  window.addEventListener("keydown", handleGalleryKeyDown);
+
+  return () => {
+    window.removeEventListener("keydown", handleGalleryKeyDown);
+  };
+}, [
+  galleryOpen,
+  galleryImages.length,
+  showPreviousImage,
+  showNextImage,
+  setGalleryOpen,
+]);
+
 
   if (isLoading)
     return (
@@ -311,6 +355,13 @@ const tourMapPoints =
     : destinationMapPoints;
 
 
+   const convertedPrice = convert(Number(tour.priceFrom));
+
+const formattedPrice = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency,
+}).formatToParts(convertedPrice);
+
   return (
     <div className="min-h-screen">
       <Header />
@@ -323,52 +374,48 @@ const tourMapPoints =
             >
               <ArrowLeft size={14} /> Back to all tours
             </button>
-            <div className="mt-8 grid gap-8 lg:grid-cols-[1.05fr_.95fr] lg:items-end">
+
+            <div className="mt-8">
               <div>
                 <div className="eyebrow">
                   {tour.category} ·{" "}
                   {tour.kind === "domestic" ? "India" : "International"}
                 </div>
+
+                <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
                 <h1 className="display mt-4 max-w-[700px] text-5xl font-extrabold sm:text-7xl">
                   {tour.title}
                 </h1>
-                <div className="mt-5 flex flex-wrap items-center gap-4 text-[13px] text-[#6f6c66]">
-                  <span className="flex items-center gap-1">
-                    <MapPin size={15} className="text-[#f26b35]" />
-                    {tour.destination}, {tour.country}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Clock3 size={15} className="text-[#f26b35]" />
-                    {tour.durationDays} days / {tour.durationNights} nights
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Star size={14} className="fill-[#f26b35] text-[#f26b35]" />
-                    {tour.rating} ({tour.reviewCount})
-                  </span>
-                </div>
-              </div>
-              <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-end">
-                <div>
+
+    <div className="flex flex-wrap items-center gap-4 sm:justify-end">
+                <div className="sm:text-left">
                   <div className="text-[10px] font-bold uppercase tracking-[.14em] text-[#908b83]">
                     Starting from
                   </div>
+                  
                   <div className="mt-1 font-['Manrope'] text-3xl font-extrabold">
-                    {format(Number(tour.priceFrom))}{" "}
+                   <span>
+  {formattedPrice.map((part, index) =>
+    part.type === "currency" ? (
+      <span key={index} className="text-[#f26b35]">
+        {part.value}
+      </span>
+    ) : (
+      <span key={index}>{part.value}</span>
+    ),
+  )}
+</span>
                     <span className="text-[12px] font-medium text-[#77736c]">
                       / person
                     </span>
                   </div>
+                  
                   <div className="mt-1 text-[10px] text-[#92928b]">
                     {currency} display · base price INR
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    onClick={() => setEnquiryOpen(true)}
-                    className="btn btn-primary"
-                  >
-                    Plan this trip <ArrowRight size={15} />
-                  </button>
+                  
                   {isAuthenticated && user ? (
                     <button
                       type="button"
@@ -385,6 +432,22 @@ const tourMapPoints =
                       {wishlisted ? "Saved" : "Save"}
                     </button>
                   ) : null}
+                </div>
+              </div>
+                </div>
+                <div className="mt-5 flex flex-wrap items-center gap-4 text-[13px] text-[#6f6c66]">
+                  <span className="flex items-center gap-1">
+                    <MapPin size={15} className="text-[#f26b35]" />
+                    {tour.destination}, {tour.country}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Clock3 size={15} className="text-[#f26b35]" />
+                    {tour.durationDays} days / {tour.durationNights} nights
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Star size={14} className="fill-[#f26b35] text-[#f26b35]" />
+                    {tour.rating} ({tour.reviewCount})
+                  </span>
                 </div>
               </div>
             </div>
@@ -532,7 +595,7 @@ const tourMapPoints =
   </div>
 )}
 
-<aside className="lg:pt-8">
+<aside>
               <div className="card sticky top-28 p-6">
                 <div className="flex items-center justify-between">
                   <div>
@@ -549,19 +612,53 @@ const tourMapPoints =
                   Availability, rooming, flights, transfers and the little
                   details can all be adjusted with our travel desk.
                 </p>
-                <button
-                  onClick={() => setEnquiryOpen(true)}
-                  className="btn btn-primary mt-6 w-full"
-                >
-                  Request a callback <ArrowRight size={15} />
-                </button>
+                
+<div className="mt-6 flex items-center gap-3">
+  <button
+    type="button"
+    onClick={() => setCareOpen(true)}
+    className="btn btn-primary flex min-w-0 flex-1 items-center justify-center gap-2"
+  >
+    Contact Us
+    <ArrowRight size={15} />
+  </button>
+
+  <span className="shrink-0 text-xs font-bold text-[#908b83]">
+    OR
+  </span>
+
+  <button
+    type="button"
+    onClick={() => setEnquiryOpen(true)}
+    className="btn btn-primary flex min-w-0 flex-1 items-center justify-center gap-2"
+  >
+    Plan this trip
+    <ArrowRight size={15} />
+  </button>
+</div>
+
                 <button
   type="button"
   onClick={() => setDirectBookingOpen(true)}
-  className="mt-2 w-full rounded-full border border-orange-700 px-5 py-3 text-sm font-bold text-orange-800 transition hover:bg-orange-50"
+  className="mt-4 w-full rounded-full border border-orange-700 px-5 py-3 text-sm font-bold text-orange-800 transition hover:bg-orange-50"
 >
   Book Now <ArrowRight size={15} className="ml-1 inline" />
 </button>
+
+
+{/* <button
+  type="button"
+  onClick={() => setEnquiryOpen(true)}
+  className="group mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#f26b35] bg-[#fff7f2] px-4 py-3 text-[12px] font-extrabold tracking-wide text-[#c94d1c] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#f26b35] hover:text-white hover:shadow-[0_8px_20px_rgba(242,107,53,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f26b35] focus-visible:ring-offset-2 active:translate-y-0"
+>
+  Plan this trip
+  <ArrowRight
+    size={15}
+    className="transition-transform duration-300 group-hover:translate-x-1"
+  />
+</button> */}
+
+
                 <div className="mt-5 border-t border-[#eee9e1] pt-5 text-[12px] leading-6 text-[#77736c]">
                   Prices are starting estimates and may change with dates,
                   availability and chosen inclusions. Your advisor will confirm
@@ -917,6 +1014,15 @@ const tourMapPoints =
         onClose={() => setEnquiryOpen(false)}
         tour={{ id: tour.id, title: tour.title, destination: tour.destination }}
       />
+
+      <CustomerCareBooking open={careOpen} 
+      onClose={() => setCareOpen(false)}  
+      tour={{
+    id: tour.id,
+    title: tour.title,
+    slug: tour.slug,
+  }}/>
+  
       <DirectBookingModal
   open={directBookingOpen}
   onClose={() => setDirectBookingOpen(false)}

@@ -120,26 +120,47 @@ export default function Tours() {
               Browse thoughtfully paced domestic and international journeys.
               Filter by the details that actually matter.
             </p>
-            <div className="mt-8 grid gap-3 rounded-2xl bg-white p-3 shadow-[0_18px_45px_rgba(29,25,20,.08)] lg:grid-cols-[1.7fr_1fr_1fr_auto]">
+            <div className="mt-8 grid gap-3 rounded-2xl bg-white p-3 
+            shadow-[0_18px_45px_rgba(29,25,20,.08)] 
+            lg:grid-cols-[3fr_1fr_1fr_auto]">
               <label className="sr-only" htmlFor="tour-search">
                 Search tours
               </label>
-              <div className="relative">
-                <Search
-                  size={17}
-                  className="absolute left-4 top-3.5 text-[#908b83]"
-                />
-                <input
-                  id="tour-search"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  className="field pl-11"
-                  placeholder="Search Dubai, Kerala, family…"
-                />
-              </div>
+             
+<div className="relative min-w-0 w-full">
+  <Search
+    size={18}
+    aria-hidden="true"
+    className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-[#908b83]"
+  />
+
+  <input
+    id="tour-search"
+    type="text"
+    value={search}
+    onChange={(e) => {
+      setSearch(e.target.value);
+      setPage(1);
+    }}
+    placeholder="Search Dubai, Kerala, family…"
+    style={{
+      display: "block",
+      width: "100%",
+      height: "48px",
+      boxSizing: "border-box",
+      paddingLeft: "48px",
+      paddingRight: "16px",
+      border: "1px solid #e8e4dd",
+      borderRadius: "12px",
+      backgroundColor: "#ffffff",
+      color: "#292524",
+      fontSize: "16px",
+      lineHeight: "24px",
+      outlineOffset: "2px",
+    }}
+  />
+</div>
+
               <select
                 className="field"
                 value={kind}

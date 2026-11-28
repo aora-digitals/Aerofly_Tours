@@ -31,40 +31,55 @@ export default function Destinations() {
     <div className="min-h-screen">
       <Header />
       <main>
-        <section className="border-b border-[#e8e4dd] py-16 sm:py-24">
-          <div className="container grid gap-10 lg:grid-cols-[1fr_.85fr] lg:items-end">
+        <section className="border-b border-[#e8e4dd] pt-6 py-12 sm:pt-8 sm:pb-16">
+          <div className="container grid gap-6 lg:grid-cols-[1fr_.85fr] lg:items-end">
             <div>
               <div className="eyebrow">Destination explorer</div>
-              <h1 className="display mt-4 max-w-[660px] text-5xl font-extrabold sm:text-7xl">
-                Go a little
-                <br />
+             
+              <h1 className="display mt-3 max-w-[660px] whitespace-nowrap text-5xl font-extrabold sm:text-7xl">
+                Go a little{" "}
                 <span className="text-[#f26b35]">further.</span>
               </h1>
-            </div>
-            <p className="max-w-[430px] text-[15px] leading-7 text-[#6f6c66]">
+              <p className="max-w-[570px] text-[15px] leading-7 text-[#6f6c66]">
               From weekend escapes close to home to international routes that
               deserve a little planning, start with the place that has your
               attention.
             </p>
+            </div>
+            
           </div>
-          <div className="container mt-8 !px-0">
+          <div className="container mt-6 !px-0">
             <div className="flex max-w-[760px] flex-col gap-3 rounded-2xl bg-white p-3 shadow-[0_18px_45px_rgba(29,25,20,.08)] sm:flex-row">
-              <div className="relative flex-1">
-                <Search
-                  size={17}
-                  className="absolute left-4 top-3.5 text-[#908b83]"
-                />
-                <label className="sr-only" htmlFor="destination-search">
-                  Search destinations
-                </label>
-                <input
-                  id="destination-search"
-                  className="field pl-11"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search Goa, Dubai, Kerala…"
-                />
-              </div>
+              <div className="relative min-w-0 w-full">
+  <Search
+    size={18}
+    aria-hidden="true"
+    className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-[#908b83]"
+  />
+
+  <input
+    id="tour-search"
+    type="text"
+    value={search}
+    onChange={(e) => setSearch(e.target.value)}
+    placeholder="Search Dubai, Kerala, family…"
+    style={{
+      display: "block",
+      width: "100%",
+      height: "48px",
+      boxSizing: "border-box",
+      paddingLeft: "48px",
+      paddingRight: "16px",
+      border: "1px solid #e8e4dd",
+      borderRadius: "12px",
+      backgroundColor: "#ffffff",
+      color: "#292524",
+      fontSize: "16px",
+      lineHeight: "24px",
+      outlineOffset: "2px",
+    }}
+  />
+</div>
               <select
                 className="field sm:max-w-[190px]"
                 value={kind}

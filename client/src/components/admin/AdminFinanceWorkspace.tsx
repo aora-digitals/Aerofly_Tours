@@ -1,7 +1,684 @@
-import { useState } from "react";
-import { CircleDollarSign, FileCheck2, Loader2, Plus, ReceiptIndianRupee } from "lucide-react";
+
+import { useMemo, useState } from "react";
+import {
+  Activity,
+  AlertCircle,
+  ArrowDownRight,
+  ArrowUpRight,
+  Building2,
+  CircleDollarSign,
+  FileCheck2,
+  Globe,
+  Loader2,
+  RefreshCw,
+  Wallet,
+} from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import AdminRevenueReport from "./AdminRevenueReport";
-export default function AdminFinanceWorkspace() { const utils = trpc.useUtils(); const { data, isLoading } = trpc.admin.finance.dashboard.useQuery(); const [bookingId, setBookingId] = useState(""); const [quotationId, setQuotationId] = useState(""); const [amount, setAmount] = useState(""); const [method, setMethod] = useState<"upi" | "bank_transfer" | "card" | "cash" | "other">("bank_transfer"); const [transactionReference, setTransactionReference] = useState(""); const refund = trpc.admin.finance.refundPayment.useMutation({ onSuccess: () => { toast.success("Refund initiated and ledger updated"); utils.admin.finance.dashboard.invalidate(); }, onError: (error) => toast.error(error.message) }); const record = trpc.admin.finance.recordPayment.useMutation({ onSuccess: () => { toast.success("Payment recorded and ledger updated"); utils.admin.finance.dashboard.invalidate(); setAmount(""); setBookingId(""); setQuotationId(""); setTransactionReference(""); }, onError: (error) => toast.error(error.message) }); if (isLoading) return <div className="mt-7 rounded-xl border border-[#deded9] bg-white p-8 text-center text-[13px] text-[#92928b]">Loading finance desk…</div>; const summary = data?.summary; return <section className="mt-7 space-y-6"><div className="flex flex-col justify-between gap-4 rounded-2xl bg-[#17231d] p-6 text-white sm:flex-row sm:items-center sm:p-8"><div><div className="text-[10px] font-bold uppercase tracking-[.16em] text-[#a9d2ad]">Finance control room</div><h2 className="mt-2 font-['Manrope'] text-2xl font-extrabold">Know what is collected, pending, and refundable.</h2><p className="mt-2 max-w-xl text-[13px] leading-6 text-white/55">Record customer payments against the order that generated them. Every successful receipt also creates an income ledger entry for management reporting.</p></div><CircleDollarSign size={38} className="shrink-0 text-[#a9d2ad]" /></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><FinanceMetric label="Collected" value={`₹${Number(summary?.collected ?? 0).toLocaleString("en-IN")}`} accent="green" /><FinanceMetric label="Pending" value={`₹${Number(summary?.pending ?? 0).toLocaleString("en-IN")}`} accent="orange" /><FinanceMetric label="Refunds" value={`₹${Number(summary?.refunds ?? 0).toLocaleString("en-IN")}`} accent="red" /><FinanceMetric label="Receipts logged" value={String(summary?.payments ?? 0)} accent="blue" /></div><div className="grid gap-6 xl:grid-cols-[.8fr_1.2fr]"><section className="rounded-xl border border-[#deded9] bg-white p-5 sm:p-7"><div className="flex items-center gap-2 text-[#3f7b4b]"><Plus size={16} /><span className="text-[10px] font-bold uppercase tracking-[.16em]">Record receipt</span></div><h3 className="mt-2 font-['Manrope'] text-xl font-extrabold">Add a customer payment</h3><p className="mt-2 text-[12px] leading-5 text-[#92928b]">Link a receipt to a booking or quotation. Use the transaction reference from the bank, UPI app, or card processor.</p><div className="mt-6 space-y-4"><label className="block text-[11px] font-bold text-[#6d6d66]">Booking ID <input className="field mt-2" type="number" value={bookingId} onChange={(event) => { setBookingId(event.target.value); if (event.target.value) setQuotationId(""); }} placeholder="e.g. 104" /></label><div className="text-center text-[10px] font-bold uppercase tracking-[.12em] text-[#b3b0a9]">or</div><label className="block text-[11px] font-bold text-[#6d6d66]">Quotation ID <input className="field mt-2" type="number" value={quotationId} onChange={(event) => { setQuotationId(event.target.value); if (event.target.value) setBookingId(""); }} placeholder="e.g. 22" /></label><div className="grid gap-4 sm:grid-cols-2"><label className="block text-[11px] font-bold text-[#6d6d66]">Amount<input className="field mt-2" type="number" min="1" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="25000" /></label><label className="block text-[11px] font-bold text-[#6d6d66]">Method<select className="field mt-2" value={method} onChange={(event) => setMethod(event.target.value as typeof method)}><option value="bank_transfer">Bank transfer</option><option value="upi">UPI</option><option value="card">Card</option><option value="cash">Cash</option><option value="other">Other</option></select></label></div><label className="block text-[11px] font-bold text-[#6d6d66]">Transaction reference<input className="field mt-2" value={transactionReference} onChange={(event) => setTransactionReference(event.target.value)} placeholder="UTR, UPI reference, or processor ID" /></label><button disabled={record.isPending || !amount || (!bookingId && !quotationId)} onClick={() => record.mutate({ bookingId: bookingId ? Number(bookingId) : undefined, quotationId: quotationId ? Number(quotationId) : undefined, amount: Number(amount), method, transactionReference: transactionReference || undefined })} className="btn btn-dark mt-2 w-full justify-center">{record.isPending ? <Loader2 size={15} className="animate-spin" /> : <ReceiptIndianRupee size={15} />} Record successful payment</button></div></section><section className="overflow-hidden rounded-xl border border-[#deded9] bg-white"><div className="flex items-center justify-between border-b border-[#ecece8] px-5 py-4"><div><h3 className="font-['Manrope'] text-[16px] font-extrabold">Income ledger</h3><p className="mt-1 text-[11px] text-[#92928b]">Recent receipts and finance events</p></div><FileCheck2 size={18} className="text-[#3f7b4b]" /></div>{data?.transactions?.length ? <div className="divide-y divide-[#ecece8]">{data.transactions.slice(0, 10).map((item) => <div key={item.id} className="flex items-center justify-between gap-4 px-5 py-4"><div><div className="text-[12px] font-bold">{item.description}</div><div className="mt-1 text-[10px] text-[#92928b]">{new Date(item.occurredAt).toLocaleString()} · {item.type}</div></div><div className="text-[13px] font-extrabold text-[#3f7b4b]">+ ₹{Number(item.amount).toLocaleString("en-IN")}</div></div>)}</div> : <div className="p-10 text-center text-[13px] text-[#92928b]">No finance transactions recorded yet.</div>}</section></div><section className="overflow-hidden rounded-xl border border-[#deded9] bg-white"><div className="border-b border-[#ecece8] px-5 py-4"><h3 className="font-['Manrope'] text-[16px] font-extrabold">Payment register</h3><p className="mt-1 text-[11px] text-[#92928b]">Receipt-level audit trail</p></div>{data?.payments?.length ? <div className="grid gap-px bg-[#ecece8] sm:grid-cols-2 lg:grid-cols-4">{data.payments.slice(0, 8).map((payment) => <div key={payment.id} className="bg-white p-4"><div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-[.12em] text-[#92928b]">{payment.reference}</span><span className={`rounded-full px-2 py-1 text-[9px] font-bold uppercase ${payment.status === "successful" ? "bg-[#e9f5ed] text-[#3f7b4b]" : "bg-[#fff0ec] text-[#b14a34]"}`}>{payment.status}</span></div><div className="mt-3 font-['Manrope'] text-lg font-extrabold">₹{Number(payment.amount).toLocaleString("en-IN")}</div><div className="mt-1 text-[11px] capitalize text-[#92928b]">{payment.method.replace("_", " ")} · {new Date(payment.paidAt).toLocaleDateString()}</div>{payment.status === "successful" && payment.stripePaymentIntentId && <button disabled={refund.isPending} onClick={() => { if (window.confirm("Start a refund for this Stripe payment?")) refund.mutate({ paymentId: payment.id }); }} className="mt-3 text-[10px] font-bold text-[#b14a34] hover:underline">Refund payment</button>}</div>)}</div> : <div className="p-10 text-center text-[13px] text-[#92928b]">No receipts recorded yet.</div>}<AdminRevenueReport /></section></section>; }
-function FinanceMetric({ label, value, accent }: { label: string; value: string; accent: "green" | "orange" | "red" | "blue" }) { const colors = { green: "#4f9a61", orange: "#f26b35", red: "#b14a34", blue: "#4e79a7" }; return <div className="rounded-xl border border-[#deded9] bg-white p-5"><div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[.14em] text-[#92928b]"><span>{label}</span><span className="h-2 w-2 rounded-full" style={{ backgroundColor: colors[accent] }} /></div><div className="mt-4 font-['Manrope'] text-2xl font-extrabold tracking-[-.04em]">{value}</div></div>; }
+
+type Provider = "all" | "razorpay" | "stripe" | "offline" | "mock";
+type PaymentStatus =
+  | "successful"
+  | "pending"
+  | "initiated"
+  | "failed"
+  | "refunded";
+
+type PaymentRow = {
+  id: number;
+  reference?: string | null;
+  provider?: string | null;
+  provider_order_id?: string | null;
+  provider_payment_id?: string | null;
+  stripePaymentIntentId?: string | null;
+  transactionReference?: string | null;
+  amount: number | string;
+  amount_minor?: number | string | null;
+  currency_snapshot?: string | null;
+  status: string;
+  method?: string | null;
+  bookingId?: number | null;
+  quotationId?: number | null;
+  paidAt?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  refunded_amount?: number | string | null;
+};
+
+const currencyFormatter = (currency: string, amount: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 2,
+  }).format(amount);
+
+function currencyOf(payment: PaymentRow) {
+  return (payment.currency_snapshot || "INR").toUpperCase();
+}
+
+function providerOf(payment: PaymentRow): Provider {
+  const provider = payment.provider?.toLowerCase();
+
+  if (provider === "razorpay" || provider === "stripe" || provider === "mock") {
+    return provider;
+  }
+
+  return "offline";
+}
+
+// `amount_minor` represents the provider checkout amount.
+// Use the currency's actual minor-unit exponent instead of assuming
+// every currency has two decimal places.
+
+function amountOf(payment: PaymentRow): number {
+  const currency = currencyOf(payment);
+
+  if (payment.amount_minor != null) {
+    const minor = Number(payment.amount_minor);
+
+    if (Number.isFinite(minor)) {
+      const exponent =
+        new Intl.NumberFormat("en", {
+          style: "currency",
+          currency,
+        }).resolvedOptions().maximumFractionDigits ?? 2;
+
+      return minor / 10 ** exponent;
+    }
+  }
+
+  // Legacy payments store amounts in major currency units.
+  return Number(payment.amount ?? 0);
+}
+
+
+function deduplicatePayments(payments: PaymentRow[]): PaymentRow[] {
+  const byPayment = new Map<string, PaymentRow>();
+
+  function timestamp(payment: PaymentRow): number {
+    const value =
+      payment.updatedAt ||
+      payment.paidAt ||
+      payment.createdAt;
+
+    if (!value) return 0;
+
+    const parsed = new Date(value).getTime();
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  for (const payment of payments) {
+    const provider = providerOf(payment);
+
+    const externalId =
+      payment.provider_payment_id ||
+      payment.stripePaymentIntentId ||
+      null;
+
+    // Do not deduplicate using only the order ID:
+    // an order can have multiple legitimate payment attempts.
+    const key = externalId
+      ? `${provider}:${externalId}`
+      : `internal:${payment.id}`;
+
+    const existing = byPayment.get(key);
+
+    if (!existing || timestamp(payment) > timestamp(existing)) {
+      byPayment.set(key, payment);
+    }
+  }
+
+  return [...byPayment.values()];
+}
+
+
+
+function dateOf(payment: PaymentRow) {
+  const value = payment.paidAt || payment.createdAt;
+
+  if (!value) return "Date unavailable";
+
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime())
+    ? "Date unavailable"
+    : date.toLocaleString("en-IN", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
+}
+
+function providerLabel(provider: Provider) {
+  switch (provider) {
+    case "razorpay":
+      return "Razorpay";
+    case "stripe":
+      return "Stripe";
+    case "mock":
+      return "Mock";
+    case "offline":
+      return "Offline / legacy";
+    default:
+      return "All providers";
+  }
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const classes: Record<string, string> = {
+    successful: "bg-emerald-50 text-emerald-800",
+    pending: "bg-amber-50 text-amber-800",
+    initiated: "bg-blue-50 text-blue-800",
+    failed: "bg-red-50 text-red-800",
+    refunded: "bg-violet-50 text-violet-800",
+  };
+
+  return (
+    <span
+      className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${
+        classes[status] ?? "bg-stone-100 text-stone-700"
+      }`}
+    >
+      {status.replaceAll("_", " ")}
+    </span>
+  );
+}
+
+function Metric({
+  title,
+  value,
+  description,
+  icon: Icon,
+  tone,
+}: {
+  title: string;
+  value: string;
+  description: string;
+  icon: typeof Wallet;
+  tone: "green" | "orange" | "blue" | "red";
+}) {
+  const colors = {
+    green: "bg-emerald-50 text-emerald-800",
+    orange: "bg-orange-50 text-orange-800",
+    blue: "bg-blue-50 text-blue-800",
+    red: "bg-red-50 text-red-800",
+  };
+
+  return (
+    <article className="min-w-0 rounded-2xl border border-[#deded9] bg-white p-5">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-xs font-bold uppercase tracking-wider text-[#77736c]">
+          {title}
+        </p>
+        <span
+          className={`grid size-10 shrink-0 place-items-center rounded-xl ${colors[tone]}`}
+        >
+          <Icon size={19} />
+        </span>
+      </div>
+
+      <p className="mt-5 break-words text-2xl font-extrabold tracking-tight">
+        {value}
+      </p>
+
+      <p className="mt-2 text-xs leading-5 text-[#92928b]">
+        {description}
+      </p>
+    </article>
+  );
+}
+
+export default function AdminFinanceWorkspace() {
+  const { data, isLoading, isFetching, error, refetch } =
+    trpc.admin.finance.dashboard.useQuery(undefined, {
+      retry: 1,
+    });
+
+  const [provider, setProvider] = useState<Provider>("all");
+  const [status, setStatus] = useState("all");
+  const [search, setSearch] = useState("");
+
+const rawPayments = (data?.payments ?? []) as PaymentRow[];
+
+const payments = useMemo(
+  () => deduplicatePayments(rawPayments),
+  [rawPayments],
+);
+
+  const filteredPayments = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return payments.filter((payment) => {
+      if (provider !== "all" && providerOf(payment) !== provider) {
+        return false;
+      }
+
+      if (status !== "all" && payment.status !== status) {
+        return false;
+      }
+
+      if (!query) return true;
+
+      return [
+        payment.reference,
+        payment.provider_order_id,
+        payment.provider_payment_id,
+        payment.stripePaymentIntentId,
+        payment.transactionReference,
+        payment.bookingId == null ? "" : String(payment.bookingId),
+        payment.quotationId == null ? "" : String(payment.quotationId),
+      ]
+        .some((value) => String(value ?? "").toLowerCase().includes(query));
+    });
+  }, [payments, provider, status, search]);
+
+  // Summarize provider amounts by currency. Never add USD, INR and other
+  // settlement currencies into a single unconverted monetary figure.
+  const currencyTotals = useMemo(() => {
+    const totals = new Map<
+      string,
+      { collected: number; pending: number; refunded: number }
+    >();
+
+    for (const payment of filteredPayments) {
+      const currency = currencyOf(payment);
+      const total = totals.get(currency) ?? {
+        collected: 0,
+        pending: 0,
+        refunded: 0,
+      };
+
+      const amount = amountOf(payment);
+
+      if (payment.status === "successful") {
+        total.collected += amount;
+      } else if (payment.status === "pending" || payment.status === "initiated") {
+        total.pending += amount;
+      }
+
+      // Do not infer the actual amount refunded from the payment's
+      // "refunded" status. That requires completed refund records.
+      totals.set(currency, total);
+    }
+
+    return [...totals.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [filteredPayments]);
+
+  const successfulCount = filteredPayments.filter(
+    (payment) => payment.status === "successful",
+  ).length;
+
+  const pendingCount = filteredPayments.filter(
+    (payment) => payment.status === "pending" ||
+                 payment.status === "initiated",
+  ).length;
+
+  const failedCount = filteredPayments.filter(
+    (payment) => payment.status === "failed",
+  ).length;
+
+  async function refresh() {
+    try {
+      await refetch();
+    } catch {
+      toast.error("Could not refresh finance records.");
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="mt-7 flex min-h-64 items-center justify-center rounded-2xl border border-[#deded9] bg-white">
+        <div className="text-center">
+          <Loader2
+            size={26}
+            className="mx-auto animate-spin text-[#f26b35]"
+          />
+          <p className="mt-3 text-sm text-[#77736c]">
+            Loading finance records…
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <section className="mt-7 rounded-2xl border border-red-200 bg-white p-6">
+        <AlertCircle size={26} className="text-red-700" />
+        <h2 className="mt-3 text-xl font-extrabold">
+          Finance data unavailable
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-[#77736c]">
+          {error?.message ?? "The finance service returned no data."}
+        </p>
+        <button
+          type="button"
+          onClick={() => void refresh()}
+          className="mt-5 rounded-lg bg-[#222321] px-4 py-2.5 text-sm font-bold text-white"
+        >
+          Retry
+        </button>
+      </section>
+    );
+  }
+
+  return (
+<section className="mx-auto mt-6 w-full max-w-7xl min-w-0 space-y-6">     
+     {/* Header */}
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#c94d1c]">
+            Finance and reconciliation
+          </p>
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+            Finance workspace
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#77736c]">
+            Monitor Razorpay and Stripe receipts, payment statuses and
+            currency-specific totals in one place.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void refresh()}
+          disabled={isFetching}
+          className="af-btn af-btn-outline"
+        >
+          <RefreshCw
+            size={15}
+            className={isFetching ? "animate-spin" : ""}
+          />
+          Refresh records
+        </button>
+      </header>
+
+      {/* Provider cards */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <article className="rounded-2xl border border-[#deded9] bg-white p-5 sm:p-6">
+          <div className="flex items-center gap-3">
+            <span className="grid size-11 place-items-center rounded-xl bg-emerald-50 text-emerald-800">
+              <Building2 size={21} />
+            </span>
+            <div>
+              <h2 className="font-extrabold">Razorpay</h2>
+              <p className="mt-1 text-xs text-[#77736c]">
+                India payment provider
+              </p>
+            </div>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">
+              {payments.filter((p) => providerOf(p) === "razorpay").length} records
+            </span>
+            <span className="rounded-full bg-stone-100 px-3 py-1.5 text-xs font-semibold text-stone-700">
+              {payments.filter(
+                (p) => providerOf(p) === "razorpay" &&
+                  p.status === "successful",
+              ).length} successful
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setProvider("razorpay")}
+            className="mt-5 text-sm font-bold text-[#287541] hover:underline"
+          >
+            View Razorpay records →
+          </button>
+        </article>
+
+        <article className="rounded-2xl border border-[#deded9] bg-white p-5 sm:p-6">
+          <div className="flex items-center gap-3">
+            <span className="grid size-11 place-items-center rounded-xl bg-blue-50 text-blue-800">
+              <Globe size={21} />
+            </span>
+            <div>
+              <h2 className="font-extrabold">Stripe</h2>
+              <p className="mt-1 text-xs text-[#77736c]">
+                International payment provider
+              </p>
+            </div>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800">
+              {payments.filter((p) => providerOf(p) === "stripe").length} records
+            </span>
+            <span className="rounded-full bg-stone-100 px-3 py-1.5 text-xs font-semibold text-stone-700">
+              {payments.filter(
+                (p) => providerOf(p) === "stripe" &&
+                  p.status === "successful",
+              ).length} successful
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setProvider("stripe")}
+            className="mt-5 text-sm font-bold text-blue-800 hover:underline"
+          >
+            View Stripe records →
+          </button>
+        </article>
+      </div>
+
+      {/* Status metrics */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric
+          title="Payment records"
+          value={filteredPayments.length.toLocaleString("en-IN")}
+          description="Individual receipt/payment rows"
+          icon={CircleDollarSign}
+          tone="blue"
+        />
+        <Metric
+          title="Successful receipts"
+          value={successfulCount.toLocaleString("en-IN")}
+          description="Successful payment records, not bookings"
+          icon={ArrowUpRight}
+          tone="green"
+        />
+        <Metric
+          title="Pending attempts"
+          value={pendingCount.toLocaleString("en-IN")}
+          description="Pending or initiated payment records"
+          icon={Wallet}
+          tone="orange"
+        />
+        <Metric
+          title="Failed attempts"
+          value={failedCount.toLocaleString("en-IN")}
+          description="Failed payment attempts"
+          icon={ArrowDownRight}
+          tone="red"
+        />
+      </div>
+
+      {/* Currency-separated summary */}
+      <section className="overflow-hidden rounded-2xl border border-[#deded9] bg-white">
+        <div className="border-b border-[#ecece8] px-5 py-5 sm:px-7">
+          <h2 className="text-lg font-extrabold">Provider amounts by currency</h2>
+          <p className="mt-1 text-sm text-[#77736c]">
+            Calculated from the filtered payment records. Different currencies
+            are intentionally kept separate.
+          </p>
+        </div>
+
+        {currencyTotals.length === 0 ? (
+          <p className="p-8 text-sm text-[#77736c]">
+            No payment records match the selected filters.
+          </p>
+        ) : (
+          <div className="grid gap-px bg-[#ecece8] sm:grid-cols-2 xl:grid-cols-3">
+            {currencyTotals.map(([currency, total]) => (
+              <article key={currency} className="bg-white p-5 sm:p-6">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#77736c]">
+                  {currency}
+                </p>
+                <p className="mt-3 text-xl font-extrabold">
+                  {currencyFormatter(currency, total.collected)}
+                </p>
+                <p className="mt-1 text-xs text-[#77736c]">
+                  Successful payments
+                </p>
+                <div className="mt-4 border-t border-[#ecece8] pt-3">
+                  <div className="flex justify-between gap-3 text-xs">
+                    <span className="text-[#77736c]">Pending attempts</span>
+                    <strong>
+                      {currencyFormatter(currency, total.pending)}
+                    </strong>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Payment register */}
+      <section className="overflow-hidden rounded-2xl border border-[#deded9] bg-white">
+        <div className="border-b border-[#ecece8] px-5 py-5 sm:px-7">
+          <h2 className="text-lg font-extrabold">Payment register</h2>
+          <p className="mt-1 text-sm text-[#77736c]">
+            Search receipts and identify the actual provider transaction.
+          </p>
+
+          <div className="mt-5 grid gap-3 md:grid-cols-3">
+            <input
+              aria-label="Search payments"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search reference, booking or payment ID"
+              className="w-full rounded-lg border border-[#deded9] px-3 py-2.5 text-sm outline-none focus:border-[#f26b35] md:col-span-1"
+            />
+
+            <select
+              aria-label="Filter by provider"
+              value={provider}
+              onChange={(event) => setProvider(event.target.value as Provider)}
+              className="w-full rounded-lg border border-[#deded9] bg-white px-3 py-2.5 text-sm"
+            >
+              <option value="all">All providers</option>
+              <option value="razorpay">Razorpay</option>
+              <option value="stripe">Stripe</option>
+              <option value="offline">Offline / legacy</option>
+              <option value="mock">Mock</option>
+            </select>
+
+            <select
+              aria-label="Filter by payment status"
+              value={status}
+              onChange={(event) => setStatus(event.target.value)}
+              className="w-full rounded-lg border border-[#deded9] bg-white px-3 py-2.5 text-sm"
+            >
+              <option value="all">All statuses</option>
+              <option value="successful">Successful</option>
+              <option value="pending">Pending</option>
+              <option value="initiated">Initiated</option>
+              <option value="failed">Failed</option>
+              <option value="refunded">Refunded</option>
+            </select>
+          </div>
+        </div>
+
+        {filteredPayments.length === 0 ? (
+          <div className="p-10 text-center">
+            <FileCheck2 className="mx-auto text-[#92928b]" size={28} />
+            <h3 className="mt-3 font-bold">No matching payments</h3>
+            <p className="mt-1 text-sm text-[#77736c]">
+              Try a different provider, status or search term.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1050px] text-left">
+              <thead className="bg-[#f8f7f4] text-[10px] font-bold uppercase tracking-wider text-[#77736c]">
+                <tr>
+                  <th className="px-5 py-4">Payment</th>
+                  <th className="px-5 py-4">Provider</th>
+                  <th className="px-5 py-4">Order / payment ID</th>
+                  <th className="px-5 py-4">Booking / quotation</th>
+                  <th className="px-5 py-4">Date</th>
+                  <th className="px-5 py-4">Status</th>
+                  <th className="px-5 py-4 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#ecece8]">
+                {filteredPayments.map((payment) => {
+                  const providerName = providerOf(payment);
+                  const externalPaymentId =
+                    payment.provider_payment_id ||
+                    payment.stripePaymentIntentId ||
+                    "Not available";
+
+                  return (
+                    <tr key={payment.id} className="text-sm hover:bg-[#fcfbf9]">
+                      <td className="px-5 py-4">
+                        <p className="font-bold">
+                          {payment.reference || `Payment #${payment.id}`}
+                        </p>
+                        <p className="mt-1 text-xs text-[#92928b]">
+                          {payment.method?.replaceAll("_", " ") || "Method unavailable"}
+                        </p>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                            providerName === "razorpay"
+                              ? "bg-emerald-50 text-emerald-800"
+                              : providerName === "stripe"
+                                ? "bg-blue-50 text-blue-800"
+                                : "bg-stone-100 text-stone-700"
+                          }`}
+                        >
+                          {providerLabel(providerName)}
+                        </span>
+                      </td>
+
+                      <td className="max-w-64 px-5 py-4">
+                        <p className="break-all text-xs font-semibold">
+                          {externalPaymentId}
+                        </p>
+                        <p className="mt-1 break-all text-[10px] text-[#92928b]">
+                          Order: {payment.provider_order_id || "—"}
+                        </p>
+                      </td>
+
+                      <td className="px-5 py-4 text-xs text-[#77736c]">
+                        {payment.bookingId
+                          ? `Booking #${payment.bookingId}`
+                          : payment.quotationId
+                            ? `Quotation #${payment.quotationId}`
+                            : "Not linked"}
+                      </td>
+
+                      <td className="px-5 py-4 text-xs text-[#77736c]">
+                        {dateOf(payment)}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <StatusBadge status={payment.status} />
+                      </td>
+
+                      <td className="px-5 py-4 text-right font-extrabold tabular-nums">
+                        {currencyFormatter(currencyOf(payment), amountOf(payment))}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <footer className="border-t border-[#ecece8] bg-[#faf9f7] px-5 py-3 text-xs text-[#77736c] sm:px-7">
+          Showing {filteredPayments.length} of {payments.length} payment
+          records. A payment attempt is not a booking, and a booking's
+          status changes do not create additional receipts.
+        </footer>
+      </section>
+
+      {/* Existing report retained; provider coverage is addressed below. */}
+      <AdminRevenueReport />
+    </section>
+  );
+}

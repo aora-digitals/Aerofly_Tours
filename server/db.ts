@@ -878,61 +878,154 @@ export async function listFinancePayments() {
   return data ?? [];
 }
 
+
+type FinanceCurrencyTotal = {
+  currency: string;
+  collected: number;
+  pending: number;
+  refunds: number;
+  paymentCount: number;
+};
+
 export async function getFinanceSummary() {
   const { data: payments, error } = await supabaseAdmin
     .from("payments")
-    .select("amount,status");
+    .select(
+      "id,amount,status,provider,currency_snapshot,settlementCurrency,refunded_amount"
+    );
 
   if (error) throwDbError(error);
 
   const rows = payments ?? [];
+  const totals = new Map<string, FinanceCurrencyTotal>();
 
-  const collected = rows
-    .filter((p) => p.status === "successful")
-    .reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
+  const getCurrency = (payment: (typeof rows)[number]) => {
+    const currency =
+      payment.currency_snapshot ??
+      payment.settlementCurrency ??
+      "INR";
 
-  const pending = rows
-    .filter((p) => p.status === "pending")
-    .reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
+    return String(currency).toUpperCase();
+  };
 
-  const refunds = rows
-    .filter((p) => p.status === "refunded")
-    .reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
+  for (const payment of rows) {
+    const currency = getCurrency(payment);
+
+    if (!/^[A-Z]{3}$/.test(currency)) {
+      continue;
+    }
+
+    if (!totals.has(currency)) {
+      totals.set(currency, {
+        currency,
+        collected: 0,
+        pending: 0,
+        refunds: 0,
+        paymentCount: 0,
+      });
+    }
+
+    const total = totals.get(currency)!;
+    const amount = Number(payment.amount ?? 0);
+    const refundedAmount = Number(payment.refunded_amount ?? 0);
+
+    total.paymentCount += 1;
+
+    if (payment.status === "successful") {
+      total.collected += amount;
+    } else if (payment.status === "pending") {
+      total.pending += amount;
+    }
+
+    // Prefer the recorded partial-refund amount. For older records
+    // without that value, treat a fully refunded payment as refunded.
+    if (refundedAmount > 0) {
+      total.refunds += refundedAmount;
+    } else if (
+      payment.status === "refunded" &&
+      payment.refunded_amount == null
+    ) {
+      total.refunds += amount;
+    }
+  }
+
+  const currencyTotals = Array.from(totals.values()).sort((a, b) =>
+    a.currency.localeCompare(b.currency)
+  );
+
+  // Backward-compatible INR values for any existing components that
+  // still expect the original numeric summary fields.
+  const inr = totals.get("INR");
 
   return {
-    collected,
-    pending,
-    refunds,
+    currencyTotals,
+    collected: inr?.collected ?? 0,
+    pending: inr?.pending ?? 0,
+    refunds: inr?.refunds ?? 0,
     payments: rows.length,
+    providerCounts: {
+      razorpay: rows.filter((p) => p.provider === "razorpay").length,
+      stripe: rows.filter(
+        (p) =>
+          p.provider === "stripe" ||
+          (!p.provider && Boolean((p as { stripePaymentIntentId?: string }).stripePaymentIntentId))
+      ).length,
+      offline: rows.filter(
+        (p) => !["razorpay", "stripe"].includes(String(p.provider))
+      ).length,
+    },
   };
 }
 
-export async function getMonthlyStripeRevenue(year: number, month: number) {
+
+
+export async function getMonthlyStripeRevenue(
+  year: number,
+  month: number,
+) {
+  if (
+    !Number.isInteger(year) ||
+    year < 2020 ||
+    year > 2200 ||
+    !Number.isInteger(month) ||
+    month < 1 ||
+    month > 12
+  ) {
+    throw new Error("Invalid year or month.");
+  }
+
   const start = new Date(Date.UTC(year, month - 1, 1));
   const end = new Date(Date.UTC(year, month, 1));
 
-  const { data: transactions, error: transactionError } = await supabaseAdmin
-    .from("finance_transactions")
-    .select("*")
-    .eq("type", "income")
-    .gte("occurredAt", start.toISOString())
-    .lt("occurredAt", end.toISOString())
-    .order("occurredAt", { ascending: false });
+  const { data: transactions, error: transactionError } =
+    await supabaseAdmin
+      .from("finance_transactions")
+      .select("*")
+      .in("type", ["income", "refund"])
+      .gte("occurredAt", start.toISOString())
+      .lt("occurredAt", end.toISOString())
+      .order("occurredAt", { ascending: false });
 
   if (transactionError) throwDbError(transactionError);
 
   const txRows = transactions ?? [];
-const paymentIds = Array.from(
-  new Set(
-    txRows
-      .map((row) => row.paymentId)
-      .filter((id): id is number => Boolean(id))
-  )
-);
-  if (!paymentIds.length) {
+
+  const paymentIds = Array.from(
+    new Set(
+      txRows
+        .map((row) => row.paymentId)
+        .filter(
+          (id): id is number =>
+            typeof id === "number" && Number.isInteger(id),
+        ),
+    ),
+  );
+
+  if (paymentIds.length === 0) {
     return {
       year,
       month,
+      currencies: [],
       grossRevenue: 0,
       refunds: 0,
       netRevenue: 0,
@@ -941,47 +1034,77 @@ const paymentIds = Array.from(
     };
   }
 
-  const { data: payments, error: paymentError } = await supabaseAdmin
-    .from("payments")
-    .select("*")
-    .in("id", paymentIds)
-    .eq("method", "card");
+  const { data: payments, error: paymentError } =
+    await supabaseAdmin
+      .from("payments")
+      .select("*")
+      .in("id", paymentIds);
 
   if (paymentError) throwDbError(paymentError);
 
-  const paymentMap = new Map((payments ?? []).map((payment) => [payment.id, payment]));
-  const validTransactions = txRows.filter((tx) => paymentMap.has(tx.paymentId));
-
-   const bookingIds = Array.from(
-  new Set(
+  const paymentMap = new Map(
     (payments ?? [])
-      .map((p) => p.bookingId)
-      .filter((id): id is number => Boolean(id)),
-  ),
-);
+      .filter((payment) => {
+        const provider = String(payment.provider ?? "").toLowerCase();
+
+        // Keep both online providers. Older Stripe records may not
+        // have provider populated but can have a Stripe intent ID.
+        return (
+          provider === "razorpay" ||
+          provider === "stripe" ||
+          Boolean(payment.stripePaymentIntentId)
+        );
+      })
+      .map((payment) => [payment.id, payment]),
+  );
+
+  const validTransactions = txRows.filter((transaction) =>
+    paymentMap.has(transaction.paymentId),
+  );
+
+  const validPayments = Array.from(paymentMap.values());
+
+  const bookingIds = Array.from(
+    new Set(
+      validPayments
+        .map((payment) => payment.bookingId)
+        .filter(
+          (id): id is number =>
+            typeof id === "number" && Number.isInteger(id),
+        ),
+    ),
+  );
 
   const quotationIds = Array.from(
-  new Set(
-    (payments ?? [])
-      .map((p) => p.quotationId)
-      .filter((id): id is number => Boolean(id)),
-  ),
-);
+    new Set(
+      validPayments
+        .map((payment) => payment.quotationId)
+        .filter(
+          (id): id is number =>
+            typeof id === "number" && Number.isInteger(id),
+        ),
+    ),
+  );
 
-  const [{ data: bookings, error: bookingError }, { data: quotations, error: quotationError }] =
-    await Promise.all([
-      bookingIds.length
-        ? supabaseAdmin.from("bookings").select("*").in("id", bookingIds)
-        : Promise.resolve({ data: [], error: null }),
-      quotationIds.length
-        ? supabaseAdmin.from("quotations").select("*").in("id", quotationIds)
-        : Promise.resolve({ data: [], error: null }),
-    ]);
+  const [
+    { data: bookings, error: bookingError },
+    { data: quotations, error: quotationError },
+  ] = await Promise.all([
+    bookingIds.length
+      ? supabaseAdmin.from("bookings").select("*").in("id", bookingIds)
+      : Promise.resolve({ data: [], error: null }),
+    quotationIds.length
+      ? supabaseAdmin.from("quotations").select("*").in("id", quotationIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
 
   if (bookingError) throwDbError(bookingError);
   if (quotationError) throwDbError(quotationError);
 
-  const bookingMap = new Map((bookings ?? []).map((booking) => [booking.id, booking]));
+  const bookingMap = new Map(
+    (bookings ?? []).map((booking) => [booking.id, booking]),
+  );
+
   const quotationMap = new Map(
     (quotations ?? []).map((quotation) => [quotation.id, quotation]),
   );
@@ -989,9 +1112,18 @@ const paymentIds = Array.from(
   const rows = validTransactions.map((transaction) => {
     const payment = paymentMap.get(transaction.paymentId)!;
 
+    const provider =
+      String(payment.provider ?? "").toLowerCase() === "razorpay"
+        ? "razorpay"
+        : "stripe";
+
     return {
       transaction,
       payment,
+      provider,
+      currency: String(
+        payment.currency_snapshot ?? payment.currency ?? "INR",
+      ).toUpperCase(),
       booking: payment.bookingId
         ? bookingMap.get(payment.bookingId) ?? null
         : null,
@@ -1001,24 +1133,82 @@ const paymentIds = Array.from(
     };
   });
 
-  const grossRevenue = rows
-    .filter((row) => row.transaction.type === "income")
-    .reduce((sum, row) => sum + Number(row.transaction.amount ?? 0), 0);
+  // Do not combine INR, USD, EUR, or other currencies into a
+  // misleading single total.
+  const currencyTotals = new Map<
+    string,
+    {
+      currency: string;
+      grossRevenue: number;
+      refunds: number;
+      netRevenue: number;
+      transactionCount: number;
+      razorpay: number;
+      stripe: number;
+    }
+  >();
 
-  const refunds = rows
-    .filter((row) => row.transaction.type === "refund")
-    .reduce((sum, row) => sum + Number(row.transaction.amount ?? 0), 0);
+  for (const row of rows) {
+    if (!/^[A-Z]{3}$/.test(row.currency)) {
+      continue;
+    }
+
+    if (!currencyTotals.has(row.currency)) {
+      currencyTotals.set(row.currency, {
+        currency: row.currency,
+        grossRevenue: 0,
+        refunds: 0,
+        netRevenue: 0,
+        transactionCount: 0,
+        razorpay: 0,
+        stripe: 0,
+      });
+    }
+
+    const total = currencyTotals.get(row.currency)!;
+    const amount = Math.abs(Number(row.transaction.amount ?? 0));
+
+    if (!Number.isFinite(amount)) {
+      continue;
+    }
+
+    total.transactionCount += 1;
+    if (row.provider === "razorpay") {
+  total.razorpay += amount;
+} else if (row.provider === "stripe") {
+  total.stripe += amount;
+}
+
+    if (row.transaction.type === "income") {
+      total.grossRevenue += amount;
+    } else if (row.transaction.type === "refund") {
+      total.refunds += amount;
+    }
+
+    total.netRevenue = total.grossRevenue - total.refunds;
+  }
+
+  const currencies = Array.from(currencyTotals.values()).sort((a, b) =>
+    a.currency.localeCompare(b.currency),
+  );
+
+  // Backward-compatible fields for the existing report UI.
+  // These totals represent INR only; use `currencies` for the
+  // complete multi-currency report.
+  const inr = currencyTotals.get("INR");
 
   return {
     year,
     month,
-    grossRevenue,
-    refunds,
-    netRevenue: grossRevenue - refunds,
+    currencies,
+    grossRevenue: inr?.grossRevenue ?? 0,
+    refunds: inr?.refunds ?? 0,
+    netRevenue: inr?.netRevenue ?? 0,
     transactionCount: rows.length,
     rows,
   };
 }
+
 
 export async function createQuotation(input: {
   enquiryId?: number;
@@ -1255,17 +1445,7 @@ export async function recordPayment(input: {
 
   if (transactionError) throwDbError(transactionError);
 
-  if (input.bookingId) {
-    const { error: bookingError } = await supabaseAdmin
-      .from("bookings")
-      .update({
-        paymentStatus: "successful",
-        bookingStatus: "confirmed",
-      })
-      .eq("id", input.bookingId);
-
-    if (bookingError) throwDbError(bookingError);
-  }
+  // c
 
   return { reference };
 }

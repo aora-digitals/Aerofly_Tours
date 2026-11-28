@@ -34,7 +34,7 @@ function mapTour(row: any) {
     durationNights: row.durationNights,
     priceFrom: row.priceFrom,
     originalPrice: row.originalPrice,
-    tourKind: row.tour_kind ?? destination?.kind ?? "domestic",
+    tourKind: destination?.kind ?? row.tour_kind ?? "domestic",
 baseCurrency: row.base_currency ?? "INR",
 translations: row.translations ?? {},
 translationStatus: row.translation_status ?? {},
@@ -114,7 +114,7 @@ export async function listPublicTours(input: TourListInput = {}) {
 
   // Apply filters BEFORE sorting, pagination, and execution.
   if (input.kind) {
-    query = query.eq("tour_kind", input.kind);
+    query = query.eq("destinations.kind", input.kind);
   }
 
   if (input.category) {

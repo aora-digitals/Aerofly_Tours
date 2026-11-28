@@ -61,6 +61,7 @@ export default function Login() {
     useState<AuthMode>(
       requestedReset ? "reset" : requestedInvite ? "invite" : "signin"
     );
+    
 
   const [fullName, setFullName] =
     useState("");
@@ -86,11 +87,28 @@ export default function Login() {
     useState<string | null>(null);
 
   const requestedNextPath = params.get("next");
+
+  const isStaffLogin =
+  requestedNextPath === "/admin" ||
+  Boolean(requestedNextPath?.startsWith("/admin/")) ||
+  params.get("audience") === "staff";
+
   // Invitation links retain their assigned workspace destination. Ordinary
   // sign-ins default to the landing page for the authenticated database role.
   const nextPath = isSafeInternalPath(requestedNextPath)
     ? requestedNextPath
     : "/dashboard";
+
+  const isInviteMode = mode === "invite";
+const isCustomerSignup = mode === "signup" && !isStaffLogin;
+
+
+useEffect(() => {
+  if (isStaffLogin && mode === "signup") {
+    setMode("signin");
+    setMessage(null);
+  }
+}, [isStaffLogin, mode]);
 
   useEffect(() => {
     if (requestedReset && isAuthenticated) setMode("reset");
@@ -306,7 +324,7 @@ export default function Login() {
       }
 
       toast.success(
-        "Welcome back to AeroFly."
+        "Welcome back to AeroFlyy Tours."
       );
       // AuthContext hydrates the database-assigned role asynchronously.
       // The authenticated redirect effect navigates after that hydration,
@@ -371,7 +389,7 @@ export default function Login() {
 
       if (result.needsEmailConfirmation) {
         setMessage(
-          "Your account has been created. Check your email to verify your AeroFly account before signing in."
+          "Your account has been created. Check your email to verify your AeroFlyy Tours account before signing in."
         );
 
         toast.success(
@@ -386,7 +404,7 @@ export default function Login() {
       }
 
       toast.success(
-        "Your AeroFly account is ready."
+        "Your AeroFlyy Tours account is ready."
       );
 
       setLocation(nextPath);
@@ -425,7 +443,7 @@ export default function Login() {
       }
 
       setMessage(
-        "If an AeroFly account exists for that email, a password-reset link has been sent."
+        "If an AeroFlyy Tours account exists for that email, a password-reset link has been sent."
       );
 
       toast.success(
@@ -486,22 +504,36 @@ export default function Login() {
   };
 
   const title =
-    mode === "signup"
-      ? "Create your AeroFly account."
-      : mode === "forgot"
-        ? "Reset your password."
-        : mode === "reset"
-          ? "Choose a new password."
-          : "Keep your journey in view.";
+  mode === "signup"
+    ? isStaffLogin
+      ? "Workspace access is managed by AeroFlyy Tours."
+      : "Create your AeroFlyy Tours account."
+    : mode === "forgot"
+      ? "Reset your password."
+      : mode === "reset"
+        ? "Choose a new password."
+        : mode === "invite"
+          ? "Set up your work account."
+          : isStaffLogin
+            ? "Welcome to your workspace."
+            : "Keep your journey in view.";
 
-  const description =
-    mode === "signup"
-      ? "Create one secure account for your AeroFly enquiries, trips and travel documents."
-      : mode === "forgot"
-        ? "Enter your email and we’ll send you a secure password-reset link."
-        : mode === "reset"
-          ? "Choose a new password for your AeroFly account."
-          : "Sign in to track enquiries, upcoming trips and the details your travel desk is coordinating.";
+const description =
+  mode === "signup"
+    ? isStaffLogin
+      ? "AeroFlyy Tours team accounts are created by an authorized administrator. Contact your administrator to request access."
+      : "Create one secure account for your AeroFlyy Tours enquiries, trips and travel documents."
+    : mode === "forgot"
+      ? isStaffLogin
+        ? "Enter your work email address and we’ll send a secure password-reset link if an account exists."
+        : "Enter your email and we’ll send you a secure password-reset link."
+      : mode === "reset"
+        ? "Choose a strong new password for your AeroFlyy Tours account."
+        : mode === "invite"
+          ? "Set a password to activate your employee account and access your assigned workspace."
+          : isStaffLogin
+            ? "Sign in with your authorized AeroFlyy Tours work account to access your assigned workspace and tools."
+            : "Sign in to track enquiries, upcoming trips and the details your travel desk is coordinating.";
 
   return (
     <div className="min-h-screen">
@@ -522,8 +554,20 @@ export default function Login() {
               </div>
 
               <div className="eyebrow mt-7">
-                {mode === "invite" ? "AeroFly employee onboarding" : "AeroFly customer area"}
-              </div>
+  {mode === "invite"
+    ? "AeroFlyy Tours employee onboarding"
+    : mode === "reset"
+      ? "Secure password update"
+      : mode === "forgot"
+        ? isStaffLogin
+          ? "Team account recovery"
+          : "Customer account recovery"
+        : mode === "signup"
+          ? "AeroFlyy Tours customer registration"
+          : isStaffLogin
+            ? "AeroFlyy Tours team workspace"
+            : "AeroFlyy Tours customer area"}
+</div>
 
               <h1 className="mt-3 font-['Manrope'] text-3xl font-extrabold tracking-[-.05em]">
                 {title}
@@ -589,9 +633,11 @@ export default function Login() {
                   disabled={submitting}
                   className="btn btn-primary mt-2 w-full"
                 >
-                  {submitting
-                    ? "Signing in…"
-                    : "Sign in to AeroFly"}
+  {submitting
+    ? "Signing in…"
+    : isStaffLogin
+      ? "Sign in to workspace"
+      : "Sign in to AeroFlyy Tours"}
 
                   {!submitting && (
                     <ArrowRight size={15} />
@@ -691,7 +737,7 @@ export default function Login() {
                 >
                   {submitting
                     ? "Creating account…"
-                    : "Create AeroFly account"}
+                    : "Create AeroFlyy Tours account"}
 
                   {!submitting && (
                     <ArrowRight size={15} />
@@ -744,7 +790,7 @@ export default function Login() {
 
             {mode === "invite" && inviteCallbackState === "failed" && !loading && (
               <div className="mt-7 rounded-xl border border-[#f0d2c2] bg-[#fff7f2] p-4 text-sm leading-6 text-[#8b3c1b]">
-                We could not verify this invitation. It may have expired or already been used. Ask your AeroFly administrator to send a fresh invitation, then open the newest email link.
+                We could not verify this invitation. It may have expired or already been used. Ask your AeroFlyy Tours administrator to send a fresh invitation, then open the newest email link.
               </div>
             )}
 
@@ -811,56 +857,62 @@ export default function Login() {
               </div>
             )}
 
-            {mode !== "reset" && mode !== "invite" && (
-              <div className="mt-6 text-center">
-                {mode === "signin" ? (
-                  <p className="text-[11px] text-[#908b83]">
-                    New to AeroFly?{" "}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        clearFormMessage();
-                        setMode("signup");
-                      }}
-                      className="font-bold text-[#c94d1c]"
-                    >
-                      Create an account
-                    </button>
-                  </p>
-                ) : mode === "signup" ? (
-                  <p className="text-[11px] text-[#908b83]">
-                    Already have an account?{" "}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        clearFormMessage();
-                        setMode("signin");
-                      }}
-                      className="font-bold text-[#c94d1c]"
-                    >
-                      Sign in
-                    </button>
-                  </p>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      clearFormMessage();
-                      setMode("signin");
-                    }}
-                    className="text-[11px] font-bold text-[#c94d1c]"
-                  >
-                    Back to sign in
-                  </button>
-                )}
-              </div>
-            )}
+{mode !== "reset" && mode !== "invite" && (
+  <div className="mt-6 text-center">
+    {mode === "signin" && isStaffLogin ? (
+      <p className="text-[11px] leading-5 text-[#908b83]">
+        Need workspace access? Contact your AeroFlyy Tours administrator.
+      </p>
+    ) : mode === "signin" ? (
+      <p className="text-[11px] text-[#908b83]">
+        New to AeroFlyy Tours?{" "}
+        <button
+          type="button"
+          onClick={() => {
+            clearFormMessage();
+            setMode("signup");
+          }}
+          className="font-bold text-[#c94d1c]"
+        >
+          Create an account
+        </button>
+      </p>
+    ) : mode === "signup" ? (
+      <p className="text-[11px] text-[#908b83]">
+        Already have an account?{" "}
+        <button
+          type="button"
+          onClick={() => {
+            clearFormMessage();
+            setMode("signin");
+          }}
+          className="font-bold text-[#c94d1c]"
+        >
+          Sign in
+        </button>
+      </p>
+    ) : (
+      <button
+        type="button"
+        onClick={() => {
+          clearFormMessage();
+          setMode("signin");
+        }}
+        className="text-[11px] font-bold text-[#c94d1c]"
+      >
+        Back to sign in
+      </button>
+    )}
+  </div>
+)}
 
-            <p className="mt-6 text-center text-[11px] leading-5 text-[#908b83]">
-              AeroFly uses Supabase Auth for account
-              security. Never share your password with
-              anyone claiming to represent AeroFly.
-            </p>
+<p className="mt-6 text-center text-[11px] leading-5 text-[#908b83]">
+  {mode === "invite"
+    ? "Your work account is managed by AeroFlyy Tours. Use a strong password and keep your credentials private."
+    : isStaffLogin
+      ? "Authorized AeroFlyy Tours team members only. Access to workspaces and business data is governed by your assigned role and permissions."
+      : "Your journey matters to us. Keep your account secure by never sharing your password with anyone unknown."}
+</p>
 
             <Link
               href="/"

@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useState,useEffect,useRef } from "react";
 import { Link, useLocation } from "wouter";
-import { ArrowRight, ChevronDown, Menu, Search, X } from "lucide-react";
+import { BriefcaseBusiness,ArrowRight,Check, ChevronDown, Menu, Search, User, X, LogOut } from "lucide-react";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 // import LanguageSelect from "@/components/site/LanguageSelect";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { defaultLandingPath } from "@/lib/workspaceAccess";
 
 export default function Header() {
   const [open, setOpen] = useState(false);
+  const {user,loading,logout} = useAuth();
   const [, navigate] = useLocation();
   const {
     currency,
@@ -19,18 +22,29 @@ export default function Header() {
 
   const { t } = useLanguage();
 
+  const roles = user?.roles?.length
+  ? user.roles
+  : user?.role
+    ? [user.role]
+    : [];
+
+const isOrganizationMember = roles.some(
+  (role) => role !== "customer"
+);
+
   const nav = [
     [t("nav_tours"), "/tours"],
-    [t("nav_india"), "/tours?kind=domestic"],
+    [t("nav_domestic"), "/tours?kind=domestic"],
     [t("nav_international"), "/tours?kind=international"],
     [t("nav_destinations"), "/destinations"],
     [t("nav_services"), "/services"],
+    [t("nav_contact"), "/contact"],
     [t("nav_about"), "/about"],
   ];
 
   return (
     <>
-      <div className="border-b border-[#eee9e1] bg-[#fbfaf8] text-[11px] text-[#77736c]">
+      {/* <div className="border-b border-[#eee9e1] bg-[#fbfaf8] text-[11px] text-[#77736c]">
         <div className="container flex h-8 items-center justify-between">
           <span>Pune · Maharashtra · India</span>
           <span className="hidden sm:inline">
@@ -40,7 +54,7 @@ export default function Header() {
             Travel desk: 9am—7pm
           </span>
         </div>
-      </div>
+      </div> */}
       <header className="sticky top-0 z-40 border-b border-[#eee9e1]/90 bg-[#fbfaf8]/95 backdrop-blur">
         <div className="container flex h-[74px] items-center justify-between gap-6">
           <Link
@@ -48,15 +62,16 @@ export default function Header() {
             onClick={() => setOpen(false)}
             className="flex items-center gap-3"
           >
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-[#f26b35] text-white">
-              <span className="text-[16px] font-black italic">A</span>
+            <span className="grid h-10 w-10 place-items-center rounded-full text-white">
+              {/* <span className="text-[16px] font-black italic">A</span> */}
+              <img src="/image.png" alt="AeroFlyy Logo" />
             </span>
             <span className="leading-none">
-              <span className="block font-['Manrope'] text-[16px] font-extrabold tracking-[-.04em]">
+              <span className="reveal eyebrow text-[#ffb18c]">
                 AeroFlyy
               </span>
               <span className="mt-1 block text-[9px] font-bold uppercase tracking-[.22em] text-[#77736c]">
-                Tours
+                Tours · Pune
               </span>
             </span>
           </Link>
@@ -85,18 +100,88 @@ export default function Header() {
             >
               <Search size={17} />
             </Link>
-            <button
-              onClick={() => navigate("/login")}
-              className="text-[13px] font-semibold text-[#4f4c46] hover:text-[#c94d1c]"
-            >
-              Customer login
-            </button>
+
+           {!loading && (
+  user ? (
+    isOrganizationMember ? (
+      <button
+        type="button"
+        onClick={() => navigate(defaultLandingPath(user))}
+        aria-label="Open staff workspace"
+        title="Open staff workspace"
+        className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#4f4c46] hover:text-[#c94d1c]"
+      >
+        <BriefcaseBusiness size={17} />
+        <span className="hidden sm:inline">
+          Staff workspace
+        </span>
+      </button>
+    ) : (
+      <button
+  type="button"
+  onClick={() => navigate("/dashboard")}
+  aria-label="Open your dashboard"
+  className="
+    inline-flex items-center gap-2 whitespace-nowrap
+    rounded-full border border-[#e7d8cb]
+    bg-[#fffaf5] px-3.5 py-2
+    text-[13px] font-semibold text-[#4f4c46]
+    shadow-sm
+    transition-all duration-200 ease-out
+    hover:border-[#f0b18f]
+    hover:bg-[#fff0e6]
+    hover:text-[#c94d1c]
+    hover:shadow-md
+    active:scale-[0.98]
+    focus-visible:outline-none
+    focus-visible:ring-2
+    focus-visible:ring-[#f26b35]/30
+  "
+>
+  <User
+    size={18}
+    strokeWidth={1.8}
+    className="transition-transform duration-200 group-hover:scale-105"
+  />
+  <span>Profile</span>
+</button>
+    )
+  ) : (
+    <button
+      type="button"
+      onClick={() => navigate("/login")}
+      className="rounded-full border border-orange-700 px-4 py-2 text-sm font-bold text-orange-800 transition hover:bg-orange-50"
+    >
+      Customer login
+    </button>
+  )
+)}
             <Link
               href="/plan-my-trip"
               className="btn btn-primary min-h-10 px-4 text-[12px]"
             >
               Plan my trip <ArrowRight size={14} />
             </Link>
+            {user && <button
+  type="button"
+  onClick={() => void logout()}
+  aria-label="Log out"
+  className="
+    inline-flex h-9 w-9 items-center justify-center
+    rounded-xl border border-[#e8d8cc]
+    bg-[#fff9f5] text-[#dc2626]
+    shadow-sm
+    transition-all duration-200 ease-in-out
+    hover:text-[#ff0000]
+    hover:border-[#f0b18f]
+    hover:shadow-md
+    active:scale-95
+    focus-visible:outline-none
+    focus-visible:ring-2 focus-visible:ring-[#f26b35]/30
+  "
+>
+  <LogOut size={19} strokeWidth={1.8} />
+</button>}
           </div>
           <button
             className="grid h-10 w-10 place-items-center rounded-full border border-[#e8e4dd] lg:hidden"
@@ -151,34 +236,173 @@ export default function Header() {
   );
 }
 
+
 function CurrencySelect({
   currency,
   currencies,
   onChange,
 }: {
   currency: string;
-  currencies: Array<{ code: string; symbol: string; available: boolean }>;
+  currencies: Array<{
+    code: string;
+    symbol: string;
+    available: boolean;
+  }>;
   onChange: (code: string) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const options = [
+    { code: "INR", symbol: "₹", available: true },
+    ...currencies.filter(
+      (item) => item.code !== "INR" && item.available,
+    ),
+  ];
+
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex((item) => item.code === currency),
+  );
+
+  useEffect(() => {
+    if (!open) return;
+
+    setActiveIndex(selectedIndex);
+
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        rootRef.current &&
+        !rootRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [open, selectedIndex]);
+
+  const selectOption = (code: string) => {
+    onChange(code);
+    setOpen(false);
+  };
+
   return (
-    <label className="relative flex items-center gap-1 text-[11px] font-bold text-[#4f4c46]">
-      <span className="sr-only">Display currency</span>
-      <select
+    <div
+      ref={rootRef}
+      className="relative inline-block shrink-0 text-[11px] font-bold text-[#4f4c46]"
+    >
+      <button
+        type="button"
         aria-label="Display currency"
-        value={currency}
-        onChange={(event) => onChange(event.target.value)}
-        className="appearance-none bg-transparent py-2 pr-5 font-bold outline-none"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" && !open) {
+            event.preventDefault();
+            setOpen(true);
+          } else if (event.key === "ArrowDown" && open) {
+            event.preventDefault();
+            setActiveIndex((index) =>
+              Math.min(index + 1, options.length - 1),
+            );
+          } else if (event.key === "ArrowUp" && open) {
+            event.preventDefault();
+            setActiveIndex((index) => Math.max(index - 1, 0));
+          } else if (event.key === "Enter" && open) {
+            event.preventDefault();
+            selectOption(options[activeIndex].code);
+          }
+        }}
+        className="
+          flex h-9 min-w-[104px] items-center justify-between gap-3
+          rounded-lg border border-[#e7d8cb] bg-[#fffaf5]
+          px-2.5 text-[11px] font-bold text-[#4f4c46]
+          outline-none transition-colors
+          hover:border-[#e5a17f]
+          focus-visible:ring-2 focus-visible:ring-[#f26b35]/25
+        "
       >
-        <option value="INR">INR ₹</option>
-        {currencies
-          .filter((item) => item.code !== "INR" && item.available)
-          .map((item) => (
-            <option key={item.code} value={item.code}>
-              {item.code} {item.symbol}
-            </option>
-          ))}
-      </select>
-      <ChevronDown size={12} className="pointer-events-none absolute right-0" />
-    </label>
+        <span>
+          {options[selectedIndex].code}{" "}
+          {options[selectedIndex].symbol}
+        </span>
+
+        <ChevronDown
+          size={12}
+          className={`shrink-0 text-[#77736c] transition-transform ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          aria-label="Available currencies"
+          className="
+            absolute right-0 top-full z-[100]
+            mt-1 max-h-64 min-w-full overflow-y-auto
+            rounded-xl border border-[#e7d8cb]
+            bg-[#fffaf5] p-1 shadow-xl shadow-[#4f2d1a]/10
+          "
+        >
+          {options.map((item, index) => {
+            const selected = item.code === currency;
+            const active = index === activeIndex;
+
+            return (
+              <button
+                key={item.code}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => selectOption(item.code)}
+                className={`
+                  flex w-full items-center justify-between gap-4
+                  whitespace-nowrap rounded-lg px-2.5 py-2
+                  text-left text-[11px] font-bold
+                  transition-colors
+                  ${
+                    active
+                      ? "bg-[#fbe7d9] text-[#a94319]"
+                      : "bg-transparent text-[#4f4c46]"
+                  }
+                  ${
+                    selected
+                      ? "text-[#c94d1c]"
+                      : ""
+                  }
+                `}
+              >
+                <span>
+                  {item.code} {item.symbol}
+                </span>
+
+                {selected && (
+                  <Check
+                    size={13}
+                    className="shrink-0 text-[#c94d1c]"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

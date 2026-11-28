@@ -7,6 +7,7 @@ import { trpc } from "@/lib/trpc";
 
 type BookingOfferForm = {
   enquiryId: string;
+  customerAuthId: string;
   tourId: string;
   departureId: string;
   adults: string;
@@ -72,6 +73,11 @@ const formatMoney = (value: number) =>
 
 export default function AdminBookingOffer() {
   const [, navigate] = useLocation();
+  const initialEnquiryId = new URLSearchParams(
+  window.location.search,
+).get("enquiryId");
+
+const isIndependentBooking = !initialEnquiryId;
   const [useManualDeparture, setUseManualDeparture] = useState(false);
 
 const createManualDeparture = trpc.crm.createManualDeparture.useMutation();
@@ -80,6 +86,7 @@ const createManualDeparture = trpc.crm.createManualDeparture.useMutation();
     enquiryId:
       new URLSearchParams(window.location.search).get("enquiryId") ?? "",
     tourId: "",
+    customerAuthId: "",
     departureId: "",
     adults: "2",
     children: "0",
@@ -120,6 +127,23 @@ travelDates: "",
     sort: "newest",
   });
 
+  const [customerSearch, setCustomerSearch] = useState("");
+
+const customersQuery = trpc.crm.customers.useQuery(
+  {
+    page: 1,
+    pageSize: 20,
+    search: customerSearch.trim() || undefined,
+  },
+  {
+    enabled: isIndependentBooking,
+  },
+);
+
+const selectedCustomer = customersQuery.data?.items?.find(
+  (customer) => customer.id === form.customerAuthId,
+);
+
   const selectedTourId = form.tourId
     ? Number(form.tourId)
     : undefined;
@@ -155,7 +179,7 @@ const enquiryQuery = trpc.crm.enquiry.useQuery(
 const enquiry = enquiryQuery.data?.enquiry;
 
 useEffect(() => {
-  if (!enquiry) return;
+  if (isIndependentBooking || !enquiry) return;
 
   setForm((current) => ({
     ...current,
@@ -163,13 +187,13 @@ useEffect(() => {
       enquiry.tourId != null
         ? String(enquiry.tourId)
         : current.tourId,
-    destination: enquiry.destination ?? current.destination,
-    travelDates: enquiry.travelDates ?? current.travelDates,
+    destination: enquiry.destination ?? "",
+    travelDates: enquiry.travelDates ?? "",
     adults: String(
       Math.max(1, Number(enquiry.travellers ?? current.adults)),
     ),
   }));
-}, [enquiry]);
+}, [enquiry, isIndependentBooking]);
 
 useEffect(() => {
   if (
@@ -238,7 +262,52 @@ useEffect(() => {
   event.preventDefault();
 
   const enquiryId = Number(form.enquiryId);
-  const tourId = Number(form.tourId);
+const tourId = Number(form.tourId);
+
+if (!isIndependentBooking) {
+  if (!Number.isInteger(enquiryId) || enquiryId < 1) {
+    toast.error("Open this form from a valid enquiry.");
+    return;
+  }
+
+  if (!enquiry || Number(enquiry.id) !== enquiryId) {
+    toast.error("The enquiry has not finished loading. Try again.");
+    return;
+  }
+
+  if (!form.destination.trim()) {
+  toast.error("Enter a destination.");
+  return;
+}
+
+if (!form.travelDates.trim()) {
+  toast.error("Enter the requested travel dates.");
+  return;
+}
+
+  if (
+    enquiry.tourId != null &&
+    Number(enquiry.tourId) !== tourId
+  ) {
+    toast.error("The selected tour does not match this enquiry.");
+    return;
+  }
+} else {
+  if (!form.customerAuthId) {
+    toast.error("Select a customer before creating the booking offer.");
+    return;
+  }
+
+  if (!selectedCustomer) {
+    toast.error("The selected customer could not be verified. Search and select them again.");
+    return;
+  }
+}
+
+if (!Number.isInteger(tourId) || tourId < 1) {
+  toast.error("Select a valid tour.");
+  return;
+}
 
   if (!Number.isInteger(enquiryId) || enquiryId < 1) {
     toast.error("Open this form from a valid enquiry.");
@@ -377,24 +446,29 @@ useEffect(() => {
       }
     }
 
-    issue.mutate({
-      enquiryId,
-      departureId,
-      adults,
-      children,
-      infants,
-      singleRooms,
-      discount,
-      additionalFees,
-      taxRate,
-      validUntil: expiry.toISOString(),
-      inclusions: parseLines(form.inclusions),
-      exclusions: parseLines(form.exclusions),
-      specialConditions: form.specialConditions.trim() || undefined,
-      cancellationTerms: form.cancellationTerms.trim() || undefined,
-      paymentTerms: form.paymentTerms.trim() || undefined,
-      customerNotes: form.customerNotes.trim() || undefined,
-    });
+   issue.mutate({
+  enquiryId: isIndependentBooking ? undefined : enquiryId,
+  customerAuthId: isIndependentBooking
+    ? form.customerAuthId
+    : undefined,
+  departureId,
+  destination: form.destination.trim(),
+travelDates: form.travelDates.trim(),
+  adults,
+  children,
+  infants,
+  singleRooms,
+  discount,
+  additionalFees,
+  taxRate,
+  validUntil: expiry.toISOString(),
+  inclusions: parseLines(form.inclusions),
+  exclusions: parseLines(form.exclusions),
+  specialConditions: form.specialConditions.trim() || undefined,
+  cancellationTerms: form.cancellationTerms.trim() || undefined,
+  paymentTerms: form.paymentTerms.trim() || undefined,
+  customerNotes: form.customerNotes.trim() || undefined,
+});
   } catch (error) {
     toast.error(
       error instanceof Error
@@ -420,9 +494,17 @@ useEffect(() => {
             Sales &amp; counselling
           </p>
 
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight">
-            Issue a booking offer
-          </h1>
+        <div className="flex items-center justify-between">
+           <h1 className="mt-2 text-3xl font-extrabold tracking-tight">
+  {isIndependentBooking ? "Create New Booking Offer" : "Issue a Booking Offer"}
+</h1>
+<button 
+className="rounded-full border border-orange-700 px-5 py-3 text-sm font-bold text-orange-800 transition hover:bg-orange-50"
+onClick={() => navigate("/admin/booking-history")}
+>
+  View Booking History
+</button>
+        </div>
 
           <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">
             Select a tour and an existing departure, then enter the
@@ -437,11 +519,203 @@ useEffect(() => {
           className="mt-7 space-y-6 rounded-2xl border border-neutral-200 bg-white p-5 sm:p-7"
         >
           <section className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
-  <h2 className="text-base font-bold">Enquiry and tour</h2>
+  <h2 className="text-base font-bold">
+    {isIndependentBooking ? "New booking and customer" : "Enquiry and tour"}
+  </h2>
 
-  {enquiryQuery.isLoading ? (
+  {isIndependentBooking ? (
+    <div className="mt-4 space-y-4">
+      <label className="block">
+        <span className="mb-1.5 block text-xs font-bold text-neutral-600">
+          Find existing customer by name, email or phone
+        </span>
+
+        <input
+          className={inputClass}
+          type="search"
+          value={customerSearch}
+          onChange={(event) => setCustomerSearch(event.target.value)}
+          placeholder="Search customer..."
+        />
+      </label>
+
+      <label className="block">
+        <span className="mb-1.5 block text-xs font-bold text-neutral-600">
+          Select customer
+        </span>
+
+        <select
+          required
+          className={inputClass}
+          value={form.customerAuthId}
+          onChange={(event) =>
+            set("customerAuthId", event.target.value)
+          }
+          disabled={customersQuery.isLoading || customersQuery.isError}
+        >
+          <option value="">
+            {customersQuery.isLoading
+              ? "Loading customers..."
+              : customersQuery.isError
+                ? "Unable to load customers"
+                : "Choose a customer"}
+          </option>
+
+          {(customersQuery.data?.items ?? []).map((customer) => (
+            <option key={customer.id} value={customer.id}>
+              {customer.full_name || "Unnamed customer"}
+              {customer.email ? ` — ${customer.email}` : ""}
+              {customer.phone ? ` — ${customer.phone}` : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <section className="rounded-xl border border-neutral-200 bg-white p-4">
+  <h2 className="text-base font-bold">Trip and traveller details</h2>
+
+  <p className="mt-1 text-sm text-neutral-600">
+    {isIndependentBooking
+      ? "Enter the trip requirements for this independent booking."
+      : "Trip requirements have been prefilled from the customer's enquiry."}
+  </p>
+
+  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-bold text-neutral-600">
+        Destination
+      </span>
+      <input
+        className={inputClass}
+        value={form.destination}
+        onChange={(event) => set("destination", event.target.value)}
+        placeholder="e.g. Singapore, Kashmir"
+        maxLength={160}
+        required
+        readOnly={!isIndependentBooking}
+      />
+    </label>
+
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-bold text-neutral-600">
+        Requested travel dates
+      </span>
+      <input
+        className={inputClass}
+        value={form.travelDates}
+        onChange={(event) => set("travelDates", event.target.value)}
+        placeholder="e.g. 10–15 December 2026"
+        maxLength={120}
+        required
+        readOnly={!isIndependentBooking}
+      />
+    </label>
+
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-bold text-neutral-600">
+        Adults
+      </span>
+      <input
+        className={inputClass}
+        type="number"
+        min={1}
+        max={100}
+        step={1}
+        required
+        value={form.adults}
+        onChange={(event) => set("adults", event.target.value)}
+      />
+    </label>
+
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-bold text-neutral-600">
+        Children
+      </span>
+      <input
+        className={inputClass}
+        type="number"
+        min={0}
+        max={100}
+        step={1}
+        required
+        value={form.children}
+        onChange={(event) => set("children", event.target.value)}
+      />
+    </label>
+
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-bold text-neutral-600">
+        Infants
+      </span>
+      <input
+        className={inputClass}
+        type="number"
+        min={0}
+        max={100}
+        step={1}
+        required
+        value={form.infants}
+        onChange={(event) => set("infants", event.target.value)}
+      />
+    </label>
+
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-bold text-neutral-600">
+        Single rooms
+      </span>
+      <input
+        className={inputClass}
+        type="number"
+        min={0}
+        max={100}
+        step={1}
+        required
+        value={form.singleRooms}
+        onChange={(event) => set("singleRooms", event.target.value)}
+      />
+    </label>
+  </div>
+
+  <div className="mt-4 rounded-lg bg-neutral-50 p-3">
+    <span className="text-xs font-bold text-neutral-600">
+      Total travellers
+    </span>
+    <p className="mt-1 text-lg font-bold">
+      {Math.max(0, Number(form.adults) || 0) +
+        Math.max(0, Number(form.children) || 0) +
+        Math.max(0, Number(form.infants) || 0)}
+    </p>
+  </div>
+</section>
+
+      {customersQuery.isError && (
+        <p className="text-sm text-red-700">
+          Could not load customers. Check your CRM permissions and try again.
+        </p>
+      )}
+
+      {selectedCustomer && (
+        <div className="rounded-xl border border-neutral-200 bg-white p-3">
+          <p className="font-semibold">
+            {selectedCustomer.full_name || "Unnamed customer"}
+          </p>
+          <p className="mt-1 text-sm text-neutral-600">
+            Email: {selectedCustomer.email || "Not provided"}
+          </p>
+          <p className="text-sm text-neutral-600">
+            Phone: {selectedCustomer.phone || "Not provided"}
+          </p>
+          <p className="mt-2 text-xs text-neutral-500">
+            This offer will be associated with this customer's account.
+            No enquiry will be created.
+          </p>
+        </div>
+      )}
+    </div>
+    
+  ) : enquiryQuery.isLoading ? (
     <p className="mt-2 text-sm text-neutral-600">
-      Loading enquiry details…
+      Loading enquiry details...
     </p>
   ) : enquiryQuery.isError || !enquiry ? (
     <p className="mt-2 text-sm text-red-700">
@@ -451,13 +725,21 @@ useEffect(() => {
   ) : (
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <div>
-        <p className="text-xs text-neutral-500">Enquiry ID</p>
-        <p className="font-semibold">{enquiry.id}</p>
+        <p className="text-xs text-neutral-500">Enquiry reference</p>
+        <p className="font-semibold">
+          {enquiry.reference || `Enquiry #${enquiry.id}`}
+        </p>
       </div>
 
       <div>
         <p className="text-xs text-neutral-500">Customer</p>
         <p className="font-semibold">{enquiry.name}</p>
+        {enquiry.email && (
+          <p className="text-sm text-neutral-600">{enquiry.email}</p>
+        )}
+        {enquiry.phone && (
+          <p className="text-sm text-neutral-600">{enquiry.phone}</p>
+        )}
       </div>
 
       <div>
@@ -479,7 +761,9 @@ useEffect(() => {
 
       <div>
         <p className="text-xs text-neutral-500">Travellers requested</p>
-        <p className="font-semibold">{enquiry.travellers ?? "Not specified"}</p>
+        <p className="font-semibold">
+          {enquiry.travellers ?? "Not specified"}
+        </p>
       </div>
     </div>
   )}
@@ -810,23 +1094,30 @@ useEffect(() => {
               Return to CRM
             </Link>
 
-            <button
-              type="submit"
-              disabled={
-  issue.isPending ||
-  createManualDeparture.isPending ||
-  departures.isLoading ||
-  departures.isError ||
-  !enquiry ||
-  !form.tourId ||
-  (!useManualDeparture && !form.departureId)
-}
-              className="rounded-full bg-orange-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-orange-800 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {issue.isPending
-                ? "Issuing offer…"
-                : "Issue offer to customer"}
-            </button>
+          <button
+  type="submit"
+  disabled={
+    issue.isPending ||
+    createManualDeparture.isPending ||
+    departures.isLoading ||
+    departures.isError ||
+    !form.tourId ||
+    (isIndependentBooking
+      ? !form.customerAuthId || customersQuery.isError
+      : !enquiry ||
+        !form.enquiryId ||
+        !Number.isInteger(enquiryIdNumber) ||
+        enquiryIdNumber < 1) ||
+    (!useManualDeparture && !form.departureId)
+  }
+  className="rounded-full bg-orange-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-orange-800 disabled:cursor-not-allowed disabled:opacity-50"
+>
+  {issue.isPending
+    ? "Issuing offer..."
+    : isIndependentBooking
+      ? "Create offer for customer"
+      : "Issue offer to customer"}
+</button>
           </div>
         </form>
       </div>

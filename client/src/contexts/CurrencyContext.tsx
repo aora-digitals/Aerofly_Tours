@@ -32,6 +32,7 @@ type CurrencyConfig = {
 
 type CurrencyContextValue = {
   currency: string;
+  convert: (amountInr: number) => number;
   setCurrency: (code: string) => void;
   rates: Record<string, number>;
   currencies: CurrencyConfig["currencies"];
@@ -166,6 +167,7 @@ export function CurrencyProvider({
   const value = useMemo(
     () => ({
       currency: activeCurrency,
+      convert: (amountInr: number) => amountInr * rate,
       setCurrency,
       rates: config.rates,
       currencies: config.currencies,

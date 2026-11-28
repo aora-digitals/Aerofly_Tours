@@ -56,10 +56,112 @@ button { cursor: pointer; }
 .btn-light { color: var(--ink); background: #fff; }
 .btn-light:hover { background: #fff4ec; }
 
+/* =========================================
+   AeroFly Tours — Reusable Admin Buttons
+   ========================================= */
+
+.af-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0.625rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    opacity 180ms ease;
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid #ea580c;
+  outline-offset: 3px;
+}
+
+.af-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Secondary orange-outline button */
+.af-btn-outline {
+  color: #9a3412;
+  background-color: #ffffff;
+  border-color: #c2410c;
+}
+
+.af-btn-outline:hover:not(:disabled) {
+  background-color: #fff7ed;
+  border-color: #9a3412;
+}
+
+/* Primary AeroFly orange button */
+.af-btn-primary {
+  color: #ffffff;
+  background-color: #ea580c;
+  border-color: #ea580c;
+}
+
+.af-btn-primary:hover:not(:disabled) {
+  background-color: #c2410c;
+  border-color: #c2410c;
+}
+
+/* Subtle button */
+.af-btn-ghost {
+  color: #374151;
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.af-btn-ghost:hover:not(:disabled) {
+  color: #9a3412;
+  background-color: #fff7ed;
+}
+
+/* Loading icon animation */
+.af-btn-icon-loading {
+  animation: af-btn-spin 1s linear infinite;
+}
+
+@keyframes af-btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-btn {
+    transition: none;
+  }
+
+  .af-btn-icon-loading {
+    animation-duration: 2s;
+  }
+}
+
 .muted { color: var(--muted); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(29,25,20,.04); }
 .card-lift { transition: transform .25s cubic-bezier(.23,1,.32,1), box-shadow .25s ease; }
 .card-lift:hover { transform: translateY(-5px); box-shadow: var(--shadow); }
+
+.scrollbar-hide {
+  -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none; /* Firefox */
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none; /* Chrome, Safari */
+}
 
 .field { width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); min-height: 46px; padding: 0 13px; outline: none; transition: border .2s, box-shadow .2s; }
 .field:focus { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(242,107,53,.12); }

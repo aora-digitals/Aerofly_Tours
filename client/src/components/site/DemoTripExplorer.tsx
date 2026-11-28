@@ -59,6 +59,7 @@ type ItineraryDay = {
   image_url: string | null;
   latitude: number | null;
   longitude: number | null;
+  map_url?: string | null;
 };
 
 type TourMedia = {
@@ -97,6 +98,9 @@ export default function DemoTripExplorer() {
   const [tourId, setTourId] = useState<number | null>(null);
   const [active, setActive] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [playingMap, setPlayingMap] = useState(false);
+const [activeMapDay, setActiveMapDay] = useState(0);
+const [activeMapStopId, setActiveMapStopId] = useState<number | null>(null);
 
   const [destinationState, setDestinationState] =
     useState<LoadState>("loading");
@@ -225,7 +229,7 @@ export default function DemoTripExplorer() {
           supabase
             .from("tour_itineraries")
             .select(
-              'id,"tourId","dayNumber",title,description,meals,stay,activities,accommodation,location,image_url,latitude,longitude',
+              'id,"tourId","dayNumber",title,description,meals,stay,activities,accommodation,location,image_url,latitude,longitude,map_url',
             )
             .eq("tourId", tourId)
             .order("dayNumber", { ascending: true }),
@@ -270,6 +274,66 @@ export default function DemoTripExplorer() {
       cancelled = true;
     };
   }, [tourId]);
+
+  type MapStop = {
+  id: number;
+  dayNumber: number;
+  title: string;
+  location: string;
+  latitude: number;
+  longitude: number;
+  mapUrl: string | null;
+};
+
+const mapStops = useMemo<MapStop[]>(
+  () =>
+    itinerary
+      .filter(
+        (day) =>
+          day.latitude != null &&
+          day.longitude != null &&
+          Number.isFinite(Number(day.latitude)) &&
+          Number.isFinite(Number(day.longitude)) &&
+          Math.abs(Number(day.latitude)) <= 90 &&
+          Math.abs(Number(day.longitude)) <= 180,
+      )
+      .sort((a, b) => a.dayNumber - b.dayNumber)
+      .map((day) => ({
+        id: day.id,
+        dayNumber: day.dayNumber,
+        title: day.title,
+        location: day.location ?? day.title,
+        latitude: Number(day.latitude),
+        longitude: Number(day.longitude),
+        mapUrl: day.map_url ?? null,
+      })),
+  [itinerary],
+);
+
+  useEffect(() => {
+  if (!playingMap || mapStops.length < 2) return;
+
+  const timer = window.setInterval(() => {
+    setActiveMapDay((current) => {
+      if (current >= mapStops.length - 1) {
+        setPlayingMap(false);
+        return current;
+      }
+
+      return current + 1;
+    });
+  }, 3000);
+
+  return () => window.clearInterval(timer);
+}, [playingMap, mapStops.length]);
+
+useEffect(() => {
+  if (!playingMap || mapStops.length === 0) return;
+
+  const currentStop = mapStops[activeMapDay];
+
+  setActiveMapStopId(currentStop?.id ?? null);
+}, [playingMap, activeMapDay, mapStops]);
 
   const slides = useMemo<PreviewSlide[]>(() => {
     if (!selectedTour) return [];
@@ -412,24 +476,25 @@ export default function DemoTripExplorer() {
   }
 
   return (
-    <section className="section bg-[#f3ede5]">
+    <section className="section">
       <div className="container">
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
             <div className="eyebrow flex items-center gap-2">
               <Sparkles size={14} className="text-[#f26b35]" />
-              Explore before you book
+              AeroFlyy Trip <span className="text-lg font-bold"> Explorer</span>
             </div>
 
             <h2 className="display mt-3 max-w-[720px] text-4xl font-extrabold sm:text-6xl">
-              Your next trip,
+              Discover Your Next,
               <br />
-              <span className="text-[#f26b35]">brought to life.</span>
+              <span className="text-[#f26b35]">Adventure.</span>
             </h2>
 
             <p className="mt-4 max-w-[600px] text-sm leading-7 text-[#77736c]">
-              Choose a destination, select a published AeroFly tour, and
-              preview the journey with its itinerary and images.
+               Experience destinations, explore our published tours, and bring your
+              journey to life. Preview day-by-day itineraries, explore sightseeing
+              spots with images, and find the trip that inspires you to travel.
             </p>
           </div>
 
@@ -477,7 +542,7 @@ export default function DemoTripExplorer() {
         )}
 
         {/* STEP 1: Choose an actual active destination. */}
-        {!selectedTour && (
+        {!selectedDestination && !selectedTour && (
           <div className="mt-9">
             <div className="mb-4 flex items-center gap-3">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-[#f26b35] text-sm font-bold text-white">
@@ -702,66 +767,151 @@ export default function DemoTripExplorer() {
                   </span>
                 </div>
               </div>
-
-              {slides.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setPlaying((value) => !value)}
-                  className="btn btn-dark self-start sm:self-auto"
-                  disabled={itineraryState === "loading"}
-                >
-                  {playing ? (
-                    <>
-                      <Pause size={14} />
-                      Pause journey
-                    </>
-                  ) : (
-                    <>
-                      <Play size={14} className="fill-current" />
-                      Play journey
-                    </>
-                  )}
-                </button>
-              )}
             </div>
 
-            {itineraryState === "ready" &&
-  itinerary.length > 0 && (
-    <div className="mb-6">
-      <TravelMap
-        title={`${selectedTour.title} — itinerary map`}
-        points={itinerary.map(
-          (day): MapPoint => ({
-            id: day.id,
-            name:
-              day.location?.trim() ||
-              day.title ||
-              `Day ${day.dayNumber}`,
-            lat: day.latitude,
-            lng: day.longitude,
-            type: "itinerary",
-            description: day.description,
-            imageUrl: day.image_url,
-            day: day.dayNumber,
-            source:
-              day.latitude != null &&
-              day.longitude != null
-                ? "Published itinerary coordinates"
-                : null,
-          }),
-        )}
-        showRoute={
-          itinerary.filter(
-            (day) =>
-              day.latitude != null &&
-              day.longitude != null,
-          ).length > 1
-        }
-        showStreetView
-        height={400}
-      />
+          {itineraryState === "ready" && itinerary.length > 0 && (
+  <div className="mb-6 overflow-hidden rounded-3xl border border-[#e4dbcf] bg-white p-4 sm:p-6">
+    <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div>
+        <div className="eyebrow flex items-center gap-2">
+          <MapPin size={13} className="text-[#f26b35]" />
+          Interactive route preview
+        </div>
+
+        <h4 className="mt-2 font-['Manrope'] text-xl font-extrabold">
+          {itinerary[activeMapDay]?.dayNumber
+            ? `Day ${itinerary[activeMapDay].dayNumber}`
+            : "Your journey"}
+          {" — "}
+          {itinerary[activeMapDay]?.location ||
+            itinerary[activeMapDay]?.title}
+        </h4>
+
+        <p className="mt-1 text-xs text-[#77736c]">
+          Preview the route one itinerary day at a time.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            if (playingMap) {
+              setPlayingMap(false);
+            } else {
+              if (activeMapDay >= itinerary.length - 1) {
+                setActiveMapDay(0);
+              }
+              setPlayingMap(true);
+            }
+          }}
+          disabled={itinerary.length < 2}
+          className="btn btn-dark self-start sm:self-auto"
+        >
+          {playingMap ? (
+            <>
+              <Pause size={14} />
+              Pause
+            </>
+          ) : (
+            <>
+              <Play size={14} />
+              Play Routes
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setPlayingMap(false);
+            setActiveMapDay(0);
+          }}
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#e4dbcf] px-3 text-xs font-bold hover:border-[#f26b35]"
+        >
+          <RotateCcw size={14} />
+          Restart
+        </button>
+      </div>
     </div>
-  )}
+
+   <TravelMap
+  title={`${selectedTour.title} — day-by-day route`}
+  points={itinerary
+    .slice(0, activeMapDay + 1)
+    .map(
+      (day): MapPoint => ({
+        id: day.id,
+        name:
+          day.location?.trim() ||
+          day.title ||
+          `Day ${day.dayNumber}`,
+        lat: day.latitude,
+        lng: day.longitude,
+        type: "itinerary",
+        description: day.description,
+        imageUrl: day.image_url,
+        day: day.dayNumber,
+        source:
+          day.latitude != null && day.longitude != null
+            ? "Published itinerary coordinates"
+            : null,
+      }),
+    )}
+  activeStopId={
+    itinerary[Math.min(activeMapDay, itinerary.length - 1)]?.id ?? null
+  }
+  showRoute={
+    itinerary
+      .slice(0, activeMapDay + 1)
+      .filter(
+        (day) =>
+          day.latitude != null &&
+          day.longitude != null,
+      ).length > 1
+  }
+  showStreetView
+  height={400}
+/>
+
+    <div className="mt-4 flex items-center justify-between gap-3">
+      <span className="text-xs font-semibold text-[#77736c]">
+        Day {itinerary[activeMapDay]?.dayNumber ?? activeMapDay + 1} of{" "}
+        {itinerary.length}
+      </span>
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          aria-label="Previous map day"
+          disabled={activeMapDay === 0}
+          onClick={() => {
+            setPlayingMap(false);
+            setActiveMapDay((day) => Math.max(0, day - 1));
+          }}
+          className="grid h-9 w-9 place-items-center rounded-full border border-[#e4dbcf] hover:border-[#f26b35] disabled:opacity-40"
+        >
+          <ChevronLeft size={16} />
+        </button>
+
+        <button
+          type="button"
+          aria-label="Next map day"
+          disabled={activeMapDay >= itinerary.length - 1}
+          onClick={() => {
+            setPlayingMap(false);
+            setActiveMapDay((day) =>
+              Math.min(itinerary.length - 1, day + 1),
+            );
+          }}
+          className="grid h-9 w-9 place-items-center rounded-full border border-[#e4dbcf] hover:border-[#f26b35] disabled:opacity-40"
+        >
+          <ChevronRight size={16} />
+        </button>
+      </div>
+    </div>
+  </div>
+)}
 
             {itineraryState === "loading" && (
               <LoadingMessage label="Loading itinerary and travel images…" />
@@ -776,7 +926,29 @@ export default function DemoTripExplorer() {
 
             {itineraryState === "ready" && activeSlide && (
               <>
-                <div className="grid gap-6 lg:grid-cols-[1.2fr_.8fr]">
+              <div className="mb-3 flex justify-end">
+              {slides.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setPlaying((value) => !value)}
+                  className="btn btn-dark self-start sm:self-auto mb-4"
+                >
+                  {playing ? (
+                    <>
+                      <Pause size={14} />
+                      Pause journey
+                    </>
+                  ) : (
+                    <>
+                      <Play size={14} className="fill-current" />
+                      Play journey
+                    </>
+                  )}
+                </button>
+              )}
+              </div>
+
+                <div className="grid items-stretch gap-6 lg:grid-cols-[1.2fr_.8fr]">
                   <div className="relative min-h-[350px] overflow-hidden rounded-[26px] bg-[#20201e] sm:min-h-[470px]">
                     {activeSlide.imageUrl ? (
                       <img

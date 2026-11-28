@@ -307,13 +307,59 @@ export async function addEnquiryNote(
 
 export async function listCrmCustomers(
   accessToken: string,
-  input: { page?: number; pageSize?: number; search?: string },
+  input: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+  },
 ) {
   const db = client(accessToken);
+
   const page = input.page ?? 1;
   const pageSize = input.pageSize ?? 20;
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
+
+  // Resolve the actual customer role.
+  const { data: customerRole, error: roleError } = await db
+    .from("roles")
+    .select("id")
+    .eq("key", "customer")
+    .maybeSingle();
+
+  if (roleError) {
+    fail(roleError, "Unable to resolve the customer role.");
+  }
+
+  if (!customerRole) {
+    throw new Error(
+      "The customer role is missing from the RBAC configuration.",
+    );
+  }
+
+  // Get only identities assigned the customer role.
+  const { data: assignments, error: assignmentError } = await db
+    .from("user_roles")
+    .select("user_id")
+    .eq("role_id", customerRole.id);
+
+  if (assignmentError) {
+    fail(assignmentError, "Unable to load customer role assignments.");
+  }
+
+  const customerIds = [
+    ...new Set((assignments ?? []).map((row) => row.user_id)),
+  ];
+
+  if (customerIds.length === 0) {
+    return {
+      items: [],
+      page,
+      pageSize,
+      total: 0,
+      totalPages: 1,
+    };
+  }
 
   let query = db
     .from("profiles")
@@ -321,27 +367,75 @@ export async function listCrmCustomers(
       "id,email,full_name,phone,avatar_url,date_of_birth,preferred_language,preferred_currency,created_at,updated_at",
       { count: "exact" },
     )
-    .order("created_at", { ascending: false })
-    .range(from, to);
-  if (input.search?.trim()) {
-    const term = input.search.trim().replace(/[%_]/g, "").slice(0, 80);
+    .in("id", customerIds)
+    .order("created_at", { ascending: false });
+
+  const term = input.search?.trim().replace(/[%_]/g, "").slice(0, 80);
+
+  if (term) {
     query = query.or(
       `full_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%`,
     );
   }
-  const { data, error, count } = await query;
-  if (error) fail(error, "Unable to load customers.");
+
+  const { data, error, count } = await query.range(from, to);
+
+  if (error) {
+    fail(error, "Unable to load customers.");
+  }
+
+  const total = count ?? 0;
+
   return {
     items: data ?? [],
     page,
     pageSize,
-    total: count ?? 0,
-    totalPages: Math.max(1, Math.ceil((count ?? 0) / pageSize)),
+    total,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
   };
 }
 
-export async function getCrmCustomer(accessToken: string, customerId: string) {
+export async function getCrmCustomer(
+  accessToken: string,
+  customerId: string,
+) {
   const db = client(accessToken);
+
+  // 1. Resolve the customer role.
+  const { data: customerRole, error: roleError } = await db
+    .from("roles")
+    .select("id")
+    .eq("key", "customer")
+    .maybeSingle();
+
+  if (roleError) {
+    fail(roleError, "Unable to verify the customer role.");
+  }
+
+  if (!customerRole) {
+    throw new Error(
+      "The customer role is missing from the RBAC configuration.",
+    );
+  }
+
+  // 2. Verify that this user is assigned the customer role.
+  const { data: assignment, error: assignmentError } = await db
+    .from("user_roles")
+    .select("user_id")
+    .eq("user_id", customerId)
+    .eq("role_id", customerRole.id)
+    .limit(1)
+    .maybeSingle();
+
+  if (assignmentError) {
+    fail(assignmentError, "Unable to verify customer access.");
+  }
+
+  if (!assignment) {
+    throw new Error("This profile is not a customer account.");
+  }
+
+  // 3. Load the customer's CRM details.
   const [
     profile,
     preferences,
@@ -358,42 +452,77 @@ export async function getCrmCustomer(accessToken: string, customerId: string) {
       )
       .eq("id", customerId)
       .maybeSingle(),
+
     db
       .from("customer_preferences")
       .select("*")
       .eq("user_id", customerId)
       .maybeSingle(),
-    db
-      .from("enquiries")
-      .select("id,reference,destination,status,priority,createdAt,followUpAt")
-      .eq("customer_auth_id", customerId)
-      .order("createdAt", { ascending: false })
-      .limit(20),
-    db
-      .from("appointments")
-      .select("id,reference,appointmentAt,status,purpose,assigned_employee_id")
-      .eq("customer_auth_id", customerId)
-      .order("appointmentAt", { ascending: false })
-      .limit(20),
-    db
-      .from("callback_requests")
-      .select("id,reference,preferredAt,status,reason,assigned_employee_id")
-      .eq("customer_auth_id", customerId)
-      .order("createdAt", { ascending: false })
-      .limit(20),
-    db
-      .from("wishlists")
-      .select("id,tour_id,created_at,tours(title,slug)")
-      .eq("user_id", customerId)
-      .order("created_at", { ascending: false })
-      .limit(20),
-    db
-      .from("customer_activity")
-      .select("id,activity_type,entity_type,entity_id,created_at")
-      .eq("user_id", customerId)
-      .order("created_at", { ascending: false })
-      .limit(30),
+
+    // Enquiries
+db
+  .from("enquiries")
+  .select(`
+    id,
+    reference,
+    destination,
+    status,
+    priority,
+    createdAt,
+    followUpAt
+  `)
+  .eq("customer_auth_id", customerId)
+  .order("createdAt", { ascending: false })
+  .limit(20),
+
+// Appointments
+db
+  .from("appointments")
+  .select(`
+    id,
+    reference,
+    appointmentAt,
+    status,
+    purpose,
+    assigned_employee_id
+  `)
+  .eq("customer_auth_id", customerId)
+  .order("appointmentAt", { ascending: false })
+  .limit(20),
+
+// Callbacks
+db
+  .from("callback_requests")
+  .select(`
+    id,
+    reference,
+    preferredAt,
+    status,
+    reason,
+    assigned_employee_id
+  `)
+  .eq("customer_auth_id", customerId)
+  .order("createdAt", { ascending: false })
+  .limit(20),
+
+// Wishlist — tour title instead of tour UUID
+db
+  .from("wishlists")
+  .select("id, tour_id, created_at, tours(title, slug)")
+  .eq("user_id", customerId)
+  .order("created_at", { ascending: false })
+  .limit(20),
+
+// Activity
+db
+  .from("customer_activity")
+  .select("id, activity_type, entity_type, entity_id, created_at")
+  .eq("user_id", customerId)
+  .order("created_at", { ascending: false })
+  .limit(30),
   ]);
+
+  // 4. Check query errors.
   for (const result of [
     profile,
     preferences,
@@ -402,8 +531,18 @@ export async function getCrmCustomer(accessToken: string, customerId: string) {
     callbacks,
     wishlist,
     activity,
-  ])
-    if (result.error) fail(result.error, "Unable to load customer details.");
+  ]) {
+    if (result.error) {
+      fail(result.error, "Unable to load customer details.");
+    }
+  }
+
+  // 5. Handle a missing profile explicitly.
+  if (!profile.data) {
+    throw new Error("Customer profile not found.");
+  }
+
+  // 6. Return the same response structure expected by the CRM UI.
   return {
     profile: profile.data,
     preferences: preferences.data,

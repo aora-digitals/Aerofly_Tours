@@ -70,7 +70,7 @@ export default function AdminCRM() {
             CRM access is restricted.
           </h1>
           <p className="mt-2 text-sm leading-6 text-[#77736c]">
-            Your current AeroFly role does not have customer-operations access.
+            Your current AeroFlyy role does not have customer-operations access.
           </p>
           <Link href="/admin" className="btn btn-primary mt-5 inline-flex">
             Back to workspace
@@ -81,12 +81,12 @@ export default function AdminCRM() {
   }
 
   return (
-    <div className="mx-auto min-h-[calc(100vh-2rem)] w-full max-w-[1600px] overflow-hidden rounded-2xl border border-[#deded9] bg-[#f4f4f1] text-[#222321] shadow-sm">
+    <div className="mt-4 mx-auto min-h-[calc(100vh-2rem)] w-full max-w-[1600px] overflow-hidden rounded-2xl border border-[#deded9] bg-[#f4f4f1] text-[#222321] shadow-sm">
       <header className="border-b border-[#deded9] bg-white px-5 py-5 sm:px-8">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
             <div className="text-[10px] font-bold uppercase tracking-[.16em] text-[#f26b35]">
-              AeroFly Tours / CRM
+              AeroFlyy Tours / CRM
             </div>
             <h1 className="mt-1 font-['Manrope'] text-2xl font-extrabold">
               Customer operations
@@ -512,7 +512,8 @@ function EnquiryDetail({
   );
   return (
     <div className="space-y-6">
-     {!offerSummary ? (<div className="flex flex-col gap-3 rounded-xl border border-[#f1d3c4] bg-[#fffaf6] p-4 sm:flex-row sm:items-center sm:justify-between">
+     {!offerSummary?.current ? (
+      <div className="flex flex-col gap-3 rounded-xl border border-[#f1d3c4] bg-[#fffaf6] p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="text-sm font-extrabold">
             Ready to prepare a proposal?
@@ -595,10 +596,17 @@ function EnquiryDetail({
       <div className="grid gap-4 md:grid-cols-3">
         <Info label="Customer" value={item.name} />
         <Info label="Reference" value={item.reference} />
-        <Info
-          label="Contact"
-          value={`${item.email || "No email"} · ${item.phone || "No phone"}`}
-        />
+        <div className="flex flex-col gap-2">
+  <Info
+    label="Email"
+    value={item.email || "No email"}
+  />
+
+  <Info
+    label="Phone"
+    value={item.phone || "No phone"}
+  />
+</div>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <FieldBlock label="Status">
@@ -989,91 +997,265 @@ function Customers() {
 
 function CustomerDetail({ data }: { data: any }) {
   const p = data.profile;
+
+  const displayDate = (value?: string | null) => {
+    if (!value) return "Date not set";
+
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? "Date unavailable"
+      : date.toLocaleDateString();
+  };
+
+  const displayDateTime = (value?: string | null) => {
+    if (!value) return "Date not set";
+
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? "Date unavailable"
+      : date.toLocaleString();
+  };
+
+  const readableValue = (
+    value: unknown,
+    fallback = "Not available",
+  ): string => {
+    if (value === null || value === undefined || value === "") {
+      return fallback;
+    }
+
+    return String(value);
+  };
+
+  const isUuid = (value: string) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      value,
+    );
+
+  const readableReference = (
+    reference: unknown,
+    fallbackLabel: string,
+  ) => {
+    const value = String(reference ?? "").trim();
+
+    if (!value || isUuid(value)) return fallbackLabel;
+    return value;
+  };
+
   return (
     <div className="space-y-6">
+      {/* Customer profile */}
       <div className="grid gap-4 md:grid-cols-5">
-        <Info label="Name" value={p?.full_name || "Unnamed"} />
-        <Info label="Email" value={p?.email || "—"} />
-        <Info label="Phone" value={p?.phone || "—"} />
-        <Info label="Language" value={p?.preferred_language || "—"} />
-        <Info label="Currency" value={p?.preferred_currency || "—"} />
+        <Info label="Name" value={p?.full_name || "Unnamed customer"} />
+        <Info label="Email" value={p?.email || "Not provided"} />
+        <Info label="Phone" value={p?.phone || "Not provided"} />
+        <Info
+          label="Language"
+          value={p?.preferred_language || "Not set"}
+        />
+        <Info
+          label="Currency"
+          value={p?.preferred_currency || "Not set"}
+        />
       </div>
+
+      {/* Preferences and wishlist */}
       <div className="grid gap-6 md:grid-cols-2">
         <section className="rounded-xl border border-[#ecece8] p-4">
           <div className="text-[10px] font-bold uppercase tracking-[.13em] text-[#92928b]">
             Preferences
           </div>
+
           <div className="mt-3 space-y-2 text-[11px] text-[#5f5f59]">
-            <div>Scope: {data.preferences?.travel_scope || "—"}</div>
+            <div>
+              Scope: {readableValue(data.preferences?.travel_scope, "Not set")}
+            </div>
+
             <div>
               Destinations:{" "}
               {(data.preferences?.preferred_destinations ?? []).join(", ") ||
-                "—"}
+                "Not set"}
             </div>
+
             <div>
               Styles:{" "}
-              {(data.preferences?.travel_styles ?? []).join(", ") || "—"}
+              {(data.preferences?.travel_styles ?? []).join(", ") ||
+                "Not set"}
             </div>
+
             <div>
               Budget: {data.preferences?.budget_min ?? "—"} –{" "}
               {data.preferences?.budget_max ?? "—"}
             </div>
+
             <div>
               Duration: {data.preferences?.duration_min_days ?? "—"} –{" "}
               {data.preferences?.duration_max_days ?? "—"} days
             </div>
           </div>
         </section>
+
         <section className="rounded-xl border border-[#ecece8] p-4">
           <div className="text-[10px] font-bold uppercase tracking-[.13em] text-[#92928b]">
             Wishlist
           </div>
-          <div className="mt-3 space-y-2">
-            {data.wishlist.length ? (
-              data.wishlist.map((x: any) => (
-                <div key={x.id} className="text-[11px]">
-                  {x.tours?.title || `Tour #${x.tour_id}`}
+
+          <div className="mt-3 space-y-3">
+            {data.wishlist?.length ? (
+              data.wishlist.map((item: any) => (
+                <div
+                  key={item.id}
+                  className="rounded-lg bg-[#fafaf8] p-3"
+                >
+                  <div className="text-sm font-medium text-[#30302c]">
+                    {item.tours?.title || "Tour details unavailable"}
+                  </div>
+
+                  {item.tours?.slug && (
+                    <div className="mt-1 text-[11px] text-[#92928b]">
+                      Tour: {item.tours.slug}
+                    </div>
+                  )}
                 </div>
               ))
             ) : (
-              <div className="text-[11px] text-[#92928b]">No saved tours.</div>
+              <div className="text-[11px] text-[#92928b]">
+                No saved tours.
+              </div>
             )}
           </div>
         </section>
       </div>
+
+      {/* Enquiries, appointments and callbacks */}
       <div className="grid gap-6 md:grid-cols-3">
-        <MiniList
-          title="Enquiries"
-          items={data.enquiries.map(
-            (x: any) =>
-              `${x.reference} · ${x.destination || "Custom"} · ${x.status}`,
-          )}
-        />
-        <MiniList
-          title="Appointments"
-          items={data.appointments.map(
-            (x: any) =>
-              `${x.reference} · ${new Date(x.appointmentAt).toLocaleDateString()} · ${x.status}`,
-          )}
-        />
-        <MiniList
-          title="Callbacks"
-          items={data.callbacks.map((x: any) => `${x.reference} · ${x.status}`)}
-        />
+        <section className="rounded-xl border border-[#ecece8] p-4">
+          <div className="text-[10px] font-bold uppercase tracking-[.13em] text-[#92928b]">
+            Enquiries
+          </div>
+
+          <div className="mt-3 space-y-3">
+            {data.enquiries?.length ? (
+              data.enquiries.map((item: any) => (
+                <div key={item.id} className="border-b border-[#ecece8] pb-3">
+                  <div className="text-sm font-medium text-[#30302c]">
+                    {readableReference(item.reference, "Enquiry")}
+                  </div>
+                  <div className="mt-1 text-[11px] text-[#5f5f59]">
+                    Destination: {item.destination || "Custom trip"}
+                  </div>
+                  <div className="text-[11px] text-[#5f5f59]">
+                    Status: {readableValue(item.status)}
+                  </div>
+                  <div className="text-[11px] text-[#92928b]">
+                    Created: {displayDate(item.createdAt)}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="text-[11px] text-[#92928b]">
+                No enquiries found.
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-[#ecece8] p-4">
+          <div className="text-[10px] font-bold uppercase tracking-[.13em] text-[#92928b]">
+            Appointments
+          </div>
+
+          <div className="mt-3 space-y-3">
+            {data.appointments?.length ? (
+              data.appointments.map((item: any) => (
+                <div key={item.id} className="border-b border-[#ecece8] pb-3">
+                  <div className="text-sm font-medium text-[#30302c]">
+                    {item.purpose || "Customer appointment"}
+                  </div>
+                  <div className="mt-1 text-[11px] text-[#5f5f59]">
+                    Reference:{" "}
+                    {readableReference(item.reference, "Appointment")}
+                  </div>
+                  <div className="text-[11px] text-[#5f5f59]">
+                    Scheduled: {displayDateTime(item.appointmentAt)}
+                  </div>
+                  <div className="text-[11px] text-[#5f5f59]">
+                    Status: {readableValue(item.status)}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="text-[11px] text-[#92928b]">
+                No appointments found.
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-[#ecece8] p-4">
+          <div className="text-[10px] font-bold uppercase tracking-[.13em] text-[#92928b]">
+            Callbacks
+          </div>
+
+          <div className="mt-3 space-y-3">
+            {data.callbacks?.length ? (
+              data.callbacks.map((item: any) => (
+                <div key={item.id} className="border-b border-[#ecece8] pb-3">
+                  <div className="text-sm font-medium text-[#30302c]">
+                    {item.reason || "Callback request"}
+                  </div>
+                  <div className="mt-1 text-[11px] text-[#5f5f59]">
+                    Reference:{" "}
+                    {readableReference(item.reference, "Callback")}
+                  </div>
+                  <div className="text-[11px] text-[#5f5f59]">
+                    Preferred time: {displayDateTime(item.preferredAt)}
+                  </div>
+                  <div className="text-[11px] text-[#5f5f59]">
+                    Status: {readableValue(item.status)}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="text-[11px] text-[#92928b]">
+                No callback requests found.
+              </div>
+            )}
+          </div>
+        </section>
       </div>
-      <div className="rounded-xl border border-[#ecece8] p-4">
+
+      {/* Customer activity */}
+      <section className="rounded-xl border border-[#ecece8] p-4">
         <div className="text-[10px] font-bold uppercase tracking-[.13em] text-[#92928b]">
           Customer activity
         </div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {data.activity.slice(0, 12).map((x: any) => (
-            <div key={x.id} className="text-[11px] text-[#5f5f59]">
-              {labelize(x.activity_type)} ·{" "}
-              {new Date(x.created_at).toLocaleString()}
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {data.activity?.length ? (
+            data.activity.slice(0, 12).map((item: any) => (
+              <div
+                key={item.id}
+                className="rounded-lg bg-[#fafaf8] p-3 text-[11px] text-[#5f5f59]"
+              >
+                <div className="font-medium text-[#30302c]">
+                  {labelize(item.activity_type)}
+                </div>
+                <div className="mt-1">
+                  Type: {labelize(item.entity_type || "General activity")}
+                </div>
+                <div className="mt-1 text-[#92928b]">
+                  {displayDateTime(item.created_at)}
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="text-[11px] text-[#92928b]">
+              No customer activity recorded.
             </div>
-          ))}
+          )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

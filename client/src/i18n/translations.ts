@@ -4,10 +4,11 @@ export type TranslationKey = keyof typeof translations.en;
 export const translations = {
   en: {
     nav_tours: "Tours",
-    nav_india: "India Tours",
-    nav_international: "International Tours",
+    nav_domestic: "Domestic",
+    nav_international: "International",
     nav_destinations: "Destinations",
     nav_services: "Services",
+    nav_contact: "Contact",
     nav_about: "About",
     nav_login: "Customer login",
     nav_plan: "Plan my trip",
@@ -21,7 +22,7 @@ export const translations = {
     tours_description: "Browse thoughtfully paced domestic and international journeys. Filter by the details that actually matter.",
     search_placeholder: "Search Dubai, Kerala, family…",
     all_tours: "All tours",
-    india_tours: "India Tours",
+    domestic_tours: "Domestic Tours",
     international_tours: "International Tours",
     all_destinations: "All destinations",
     travel_type: "Travel type",
@@ -107,10 +108,11 @@ export const translations = {
 
   mr: {
     nav_tours: "सहली",
-    nav_india: "भारत सहली",
+    nav_domestic: "भारत सहली",
     nav_international: "आंतरराष्ट्रीय सहली",
     nav_destinations: "पर्यटन स्थळे",
     nav_services: "सेवा",
+    nav_contact: "संपर्क साधा",
     nav_about: "आमच्याबद्दल",
     nav_login: "ग्राहक लॉगिन",
     nav_plan: "माझी सहल आखा",
@@ -124,7 +126,7 @@ export const translations = {
     tours_description: "देशांतर्गत आणि आंतरराष्ट्रीय सहली पहा. तुमच्या गरजेनुसार फिल्टर निवडा.",
     search_placeholder: "दुबई, केरळ, कुटुंब… शोधा",
     all_tours: "सर्व सहली",
-    india_tours: "भारत सहली",
+    domestic_tours: "भारत सहली",
     international_tours: "आंतरराष्ट्रीय सहली",
     all_destinations: "सर्व ठिकाणे",
     travel_type: "प्रवासाचा प्रकार",
@@ -213,7 +215,7 @@ export function translate(
   language: LanguageCode,
   key: TranslationKey,
 ): string {
-  return translations[language][key] ??
+  return (translations[language] as typeof translations.en)[key] ??
     translations.en[key] ??
     key;
 }

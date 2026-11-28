@@ -107,44 +107,53 @@ export default function TourCard({
   return (
     <article className="card card-lift group overflow-hidden">
       {/* Tour image, category, wishlist and destination */}
-      <div className="relative h-[220px] overflow-hidden">
-        <img
-          src={tour.imageUrl}
-          alt={`${tour.title} in ${tour.destination}`}
-          loading="lazy"
-          decoding="async"
-          className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-        />
+      
+<div className="group relative h-[220px] overflow-hidden rounded-t-2xl">
+  <Link
+    href={`/tours/${tour.slug}`}
+    onClick={onTourClick}
+    className="absolute inset-0 z-0 block"
+  >
+    <img
+      src={tour.imageUrl}
+      alt={`${tour.title} in ${tour.destination}`}
+      loading="lazy"
+      decoding="async"
+      className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+    />
+  </Link>
 
-        <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+  {/* Decorative overlay must not block image clicks */}
+  <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
 
-        <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.13em] text-[#c94d1c]">
-          {tour.category ?? "Curated journey"}
-        </span>
+  <span className="pointer-events-none absolute left-4 top-4 z-20 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.13em] text-[#c94d1c]">
+    {tour.category ?? "Curated journey"}
+  </span>
 
-        <button
-          type="button"
-          aria-label={saved ? "Remove tour from wishlist" : "Save tour"}
-          aria-pressed={saved}
-          disabled={saving}
-          onClick={() => void toggleWishlist()}
-          className={`absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full backdrop-blur transition ${
-            saved
-              ? "bg-white text-[#f26b35]"
-              : "bg-black/20 text-white hover:bg-white hover:text-[#f26b35]"
-          }`}
-        >
-          <Heart
-            size={16}
-            className={saved ? "fill-current" : ""}
-          />
-        </button>
+  <button
+    type="button"
+    aria-label={saved ? "Remove tour from wishlist" : "Save tour"}
+    aria-pressed={saved}
+    disabled={saving}
+    onClick={(e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      void toggleWishlist();
+    }}
+    className={`absolute right-4 top-4 z-30 grid h-9 w-9 place-items-center rounded-full backdrop-blur transition ${
+      saved
+        ? "bg-white text-[#f26b35]"
+        : "bg-black/20 text-white hover:bg-white hover:text-[#f26b35]"
+    }`}
+  >
+    <Heart size={16} className={saved ? "fill-current" : ""} />
+  </button>
 
-        <div className="absolute bottom-4 left-4 flex items-center gap-1 text-[12px] font-semibold text-white">
-          <MapPin size={13} />
-          {tour.destination}, {tour.country}
-        </div>
-      </div>
+  <div className="pointer-events-none absolute bottom-4 left-4 z-20 flex items-center gap-1 text-[12px] font-semibold text-white">
+    <MapPin size={13} />
+    {tour.destination}, {tour.country}
+  </div>
+</div>
 
       {/* Tour title and rating */}
       <div className="p-5">

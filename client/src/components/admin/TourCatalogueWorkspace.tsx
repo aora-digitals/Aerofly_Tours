@@ -743,8 +743,10 @@ spots: (d.spots ?? []).map((spot) => ({
     update("departures", form.departures.map((d, i) => i === index ? { ...d, ...patch } : d));
 
   return (
-    <section className="mt-7 rounded-xl border border-[#deded9] bg-white p-5 sm:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <>
+    <div className="mt-8 flex flex-wrap items-start justify-between gap-4 
+    border border-[#ead8cc] bg-[#fff8f3] p-6 rounded-2xl 
+    mx-auto max-w-7xl space-y-6">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#f26b35]">Catalogue management</p>
           <h2 className="mt-2 text-2xl font-extrabold">Tour catalogue</h2>
@@ -753,9 +755,20 @@ spots: (d.spots ?? []).map((spot) => ({
           </p>
         </div>
         <div className="flex gap-2">
-          <button className="btn btn-secondary" onClick={() => void load()} disabled={loading}>
-            <RefreshCw size={15} /> Refresh
-          </button>
+         
+<button
+  type="button"
+  className="inline-flex items-center justify-center gap-2 rounded-full border border-orange-700 px-5 py-2 text-sm font-bold text-orange-800 transition-colors hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50"
+  onClick={() => void load()}
+  disabled={loading}
+>
+  <RefreshCw
+    size={15}
+    className={loading ? "animate-spin" : ""}
+  />
+  <span>{loading ? "Refreshing..." : "Refresh"}</span>
+</button>
+
           <button className="btn btn-primary" onClick={() => {
             setForm(blankForm()); setEditingId(null); setShowEditor(true); setError(""); setMessage("");
           }}>
@@ -763,6 +776,7 @@ spots: (d.spots ?? []).map((spot) => ({
           </button>
         </div>
       </div>
+    <section className="mt-7 rounded-xl  bg-white p-5 sm:p-8 max-w-7xl mx-auto">
 
       {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {message && <p role="status" className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">{message}</p>}
@@ -976,5 +990,6 @@ spots: (d.spots ?? []).map((spot) => ({
         </div>
       )}
     </section>
+        </>
   );
 }

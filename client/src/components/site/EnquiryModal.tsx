@@ -11,11 +11,78 @@ type Props = {
   onClose: () => void;
   tour?: { id?: number; title?: string; destination?: string };
 };
+
+const CONTACT_TOPICS = [
+  "General enquiry",
+  "Domestic tour packages",
+  "International tour packages",
+  "Booking and reservations",
+  "Payment and refunds",
+  "Passport and visa assistance",
+  "Cancellation or itinerary changes",
+  "Group and corporate travel",
+  "Travel insurance",
+  "Other",
+] as const;
+
+const CONTACT_QUESTIONS: Record<string, string[]> = {
+  "General enquiry": [
+    "How can I contact AeroFly Tours?",
+    "What are your office hours?",
+    "How do I get assistance?",
+  ],
+  "Domestic tour packages": [
+    "Which destinations do you cover in India?",
+    "Are customized domestic packages available?",
+    "What is included in a domestic package?",
+  ],
+  "International tour packages": [
+    "Which international destinations do you offer?",
+    "Do you assist with visas?",
+    "Are flights and accommodation included?",
+  ],
+  "Booking and reservations": [
+    "How do I confirm a booking?",
+    "Can I change my travel dates?",
+    "How can I check my booking status?",
+  ],
+  "Payment and refunds": [
+    "What payment methods are accepted?",
+    "Can I pay in installments?",
+    "How do refunds work?",
+  ],
+  "Passport and visa assistance": [
+    "What documents are required?",
+    "Can you help with a visa application?",
+    "How early should I apply?",
+  ],
+  "Cancellation or itinerary changes": [
+    "What is the cancellation policy?",
+    "Can I modify my itinerary?",
+    "Are cancellation charges applicable?",
+  ],
+  "Group and corporate travel": [
+    "Do you arrange group tours?",
+    "Can you prepare a corporate travel package?",
+    "Are group discounts available?",
+  ],
+  "Travel insurance": [
+    "Is travel insurance available?",
+    "What coverage should I consider?",
+    "Can you help me arrange travel insurance?",
+  ],
+  Other: [
+    "I have a different question.",
+    "I need help with an existing request.",
+  ],
+};
+
 export default function EnquiryModal({ open, onClose, tour }: Props) {
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const { user } = useAuth();
+  const isTourEnquiry = Boolean(tour?.title || tour?.id);
   const { language } = useLanguage();
   const [form, setForm] = useState({
     name: "",
@@ -25,6 +92,8 @@ export default function EnquiryModal({ open, onClose, tour }: Props) {
     travellers: "2",
     budget: "",
     message: "",
+    topic: "General enquiry",
+commonQuestion: "",
   });
   useEffect(() => {
     if (open && user?.id)
@@ -54,18 +123,48 @@ export default function EnquiryModal({ open, onClose, tour }: Props) {
         "ai-travel-request",
         {
           body: {
-            type: "enquiry",
-            confirmed: true,
-            name: form.name.trim(),
-            email: form.email.trim(),
-            phone: form.phone.trim(),
-            destination: tour?.destination || "",
-            travelDates: form.travelDates,
-            budget: form.budget,
-            message: form.message,
-            tourId: tour?.id ?? null,
-            language,
-          },
+  type: "enquiry",
+  confirmed: true,
+  name: form.name.trim(),
+  email: form.email.trim(),
+  phone: form.phone.trim(),
+
+  destination: isTourEnquiry
+    ? tour?.destination || ""
+    : "",
+
+  travelDates: isTourEnquiry
+    ? form.travelDates
+    : "",
+
+  travellers: isTourEnquiry
+    ? Number(form.travellers || "2")
+    : null,
+
+  budget: isTourEnquiry
+    ? form.budget
+    : "",
+
+  topic: isTourEnquiry
+    ? "Tour enquiry"
+    : form.topic,
+
+  commonQuestion: isTourEnquiry
+    ? ""
+    : form.commonQuestion,
+
+  message: form.message.trim(),
+
+  tourId: isTourEnquiry
+    ? tour?.id ?? null
+    : null,
+
+  tourTitle: isTourEnquiry
+    ? tour?.title ?? ""
+    : "",
+
+  language,
+},
         },
       );
 
@@ -136,15 +235,23 @@ export default function EnquiryModal({ open, onClose, tour }: Props) {
           </div>
         ) : (
           <>
-            <div className="eyebrow">Start a conversation</div>
-            <h2 className="mt-2 pr-8 font-['Manrope'] text-3xl font-extrabold tracking-[-.055em]">
-              Plan this journey with us.
-            </h2>
-            <p className="mt-3 text-[13px] leading-6 text-[#6f6c66]">
-              {tour?.title
-                ? `Tell us a little about your plans for ${tour.title}.`
-                : "Share a few details and we’ll come back with a considered starting point."}
-            </p>
+            
+<div className="eyebrow">
+  {isTourEnquiry ? "Your next journey" : "Contact AeroFly Tours"}
+</div>
+
+<h2 className="mt-2 pr-8 font-['Manrope'] text-3xl font-extrabold tracking-[-.055em]">
+  {isTourEnquiry
+    ? "Plan this journey with us."
+    : "How can we help you?"}
+</h2>
+
+<p className="mt-3 text-[13px] leading-6 text-[#6f6c66]">
+  {isTourEnquiry
+    ? `Tell us a little about your plans for ${tour?.title ?? "this tour"}. Our travel team will help you with the details.`
+    : "Have a question about our tours, bookings, payments, or travel services? Choose a topic and send us your enquiry. Our team will get back to you."}
+</p>
+
             <form onSubmit={submit} className="mt-7 grid gap-4 sm:grid-cols-2">
               <Field
                 label="Your name"
@@ -165,34 +272,97 @@ export default function EnquiryModal({ open, onClose, tour }: Props) {
                 onChange={(v) => update("phone", v)}
                 required
               />
-              <Field
-                label="Preferred dates"
-                value={form.travelDates}
-                onChange={(v) => update("travelDates", v)}
-                placeholder="e.g. Dec 12–18"
-              />
-              <Field
-                label="Travellers"
-                value={form.travellers}
-                onChange={(v) => update("travellers", v)}
-                type="number"
-              />
-              <Field
-                label="Budget per person"
-                value={form.budget}
-                onChange={(v) => update("budget", v)}
-                placeholder="e.g. ₹50,000"
-              />
+              {isTourEnquiry && (
+  <>
+    <Field
+      label="Preferred dates"
+      value={form.travelDates}
+      onChange={(v) => update("travelDates", v)}
+      placeholder="e.g. Dec 12–18"
+    />
+
+    <Field
+      label="Travellers"
+      value={form.travellers}
+      onChange={(v) => update("travellers", v)}
+      type="number"
+    />
+
+    <Field
+      label="Budget per person"
+      value={form.budget}
+      onChange={(v) => update("budget", v)}
+      placeholder="e.g. ₹50,000"
+    />
+  </>
+)}
+
+{!isTourEnquiry && (
+  <>
+    <label className="sm:col-span-2">
+      <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[.13em] text-[#77736c]">
+        What can we help you with?
+      </span>
+
+      <select
+        className="field"
+        value={form.topic}
+        onChange={(e) =>
+          setForm((current) => ({
+            ...current,
+            topic: e.target.value,
+            commonQuestion: "",
+          }))
+        }
+      >
+        {CONTACT_TOPICS.map((topic) => (
+          <option key={topic} value={topic}>
+            {topic}
+          </option>
+        ))}
+      </select>
+    </label>
+
+    <label className="sm:col-span-2">
+      <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[.13em] text-[#77736c]">
+        Frequently asked question
+      </span>
+
+      <select
+        className="field"
+        value={form.commonQuestion}
+        onChange={(e) =>
+          update("commonQuestion", e.target.value)
+        }
+      >
+        <option value="">Choose a question (optional)</option>
+
+        {CONTACT_QUESTIONS[form.topic]?.map((question) => (
+          <option key={question} value={question}>
+            {question}
+          </option>
+        ))}
+      </select>
+    </label>
+  </>
+)}
               <label className="sm:col-span-2">
                 <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[.13em] text-[#77736c]">
-                  Anything we should know?
-                </span>
-                <textarea
-                  className="field"
-                  value={form.message}
-                  onChange={(e) => update("message", e.target.value)}
-                  placeholder="Interests, hotel preferences, special occasions…"
-                />
+  {isTourEnquiry
+    ? "Anything we should know about your trip?"
+    : "Your message"}
+</span>
+
+<textarea
+  className="field"
+  value={form.message}
+  onChange={(e) => update("message", e.target.value)}
+  placeholder={
+    isTourEnquiry
+      ? "Interests, hotel preferences, special occasions…"
+      : "Tell us your question or how we can help…"
+  }
+/>
 
                 {/* Customer confirmation checkbox */}
                 <label className="sm:col-span-2 flex items-start gap-3 text-xs leading-5 text-[#6f6c66]">

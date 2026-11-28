@@ -1,4 +1,3 @@
-
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { lazy,useEffect } from "react";
@@ -12,6 +11,7 @@ import { CurrencyProvider } from "./contexts/CurrencyContext";
 import { LanguageProvider } from "./contexts/LanguageContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import AdminBookingsWorkspace from "./components/admin/AdminBookingsWorkspace";
+import AdminWorkQueue from "./pages/AdminWorkQueue";
 
 // Public pages
 const Home = lazy(() => import("./pages/Home"));
@@ -87,6 +87,21 @@ const RecommendationAnalytics = lazy(
 const AdminMapLocations = lazy(
   () => import("./pages/AdminMapLocations"),
 );
+const TourCatalogue = lazy(
+  () => import("./components/admin/TourCatalogueWorkspace"),
+);
+const AdminReportsAnalytics = lazy(
+  () => import("./pages/AdminReportsAnalytics"),
+);
+const AdminFinanceWorkspace = lazy(
+  () => import("./components/admin/AdminFinanceWorkspace"),
+);
+const AdminSupportWorkspace = lazy(
+  () => import("./components/admin/AdminSupportWorkspace"),
+);
+const AdminCouponWorkspace = lazy(
+  () => import("./components/admin/AdminCouponWorkspace"),
+);
 
 // Shared site component
 const FloatingTravelConcierge = lazy(
@@ -143,55 +158,64 @@ function Router() {
       <Route path="/404" component={NotFound} />
 
       {/* Customer routes */}
-      <Route path="/dashboard/notifications">
-        <ProtectedRoute>
+      {/* <Route path="/dashboard/notifications">
+        <ProtectedRoute customerOnly>
           <NotificationCenter />
         </ProtectedRoute>
-      </Route>
+      </Route> */}
 
       <Route path="/dashboard/travel-assistance">
-        <ProtectedRoute>
+        <ProtectedRoute customerOnly>
           <TravelAssistance />
         </ProtectedRoute>
       </Route>
 
       <Route path="/dashboard/support">
-        <ProtectedRoute>
+        <ProtectedRoute customerOnly>
           <CustomerSupport />
         </ProtectedRoute>
       </Route>
 
-      <Route path="/dashboard/preferences">
-        <ProtectedRoute>
+      {/* <Route path="/dashboard/preferences">
+        <ProtectedRoute customerOnly>
           <CustomerPreferences />
         </ProtectedRoute>
-      </Route>
+      </Route> */}
 
       <Route path="/dashboard/offers">
-        <ProtectedRoute>
+        <ProtectedRoute customerOnly>
           <CustomerOffers />
         </ProtectedRoute>
       </Route>
 
       <Route path="/dashboard">
-        <ProtectedRoute>
+        <ProtectedRoute customerOnly>
           <CustomerDashboard />
         </ProtectedRoute>
       </Route>
 
       <Route path="/dashboard/:section">
-        <ProtectedRoute>
+        <ProtectedRoute customerOnly>
           <CustomerAccount />
         </ProtectedRoute>
       </Route>
 
       <Route path="/payment-status">
-        <ProtectedRoute>
+        <ProtectedRoute customerOnly>
           <PaymentStatus />
         </ProtectedRoute>
       </Route>
 
       {/* Admin routes */}
+      <Route path="/admin/work">
+  <ProtectedRoute
+    requiredStaff
+    requiredPermission="work.read"
+  >
+    <AdminWorkQueue />
+  </ProtectedRoute>
+</Route>
+
       <Route path="/admin/erp/administration">
         <ProtectedRoute requiredStaff>
           <AdminERPAdministration />
@@ -199,7 +223,9 @@ function Router() {
       </Route>
 
       <Route path="/admin/erp">
-        <ProtectedRoute requiredStaff>
+        <ProtectedRoute 
+        requiredStaff
+        requiredPermission="roles.read">
           <AdminERP />
         </ProtectedRoute>
       </Route>
@@ -226,10 +252,13 @@ function Router() {
       </Route>
 
       <Route path="/admin/notifications">
-        <ProtectedRoute requiredStaff>
-          <NotificationCenter />
-        </ProtectedRoute>
-      </Route>
+  <ProtectedRoute
+    requiredStaff
+    requiredPermission="admin.dashboard.read"
+  >
+    <NotificationCenter />
+  </ProtectedRoute>
+</Route>
 
       <Route path="/admin/travel-support">
         <ProtectedRoute requiredStaff>
@@ -238,34 +267,82 @@ function Router() {
       </Route>
 
       <Route path="/admin/marketing/campaigns">
-        <ProtectedRoute requiredStaff>
-          <MarketingCampaigns />
-        </ProtectedRoute>
-      </Route>
+  <ProtectedRoute
+    requiredStaff
+    requiredPermission="marketing.read"
+  >
+    <MarketingCampaigns />
+  </ProtectedRoute>
+</Route>
+
+<Route path="/admin/reports">
+  <ProtectedRoute
+    requiredStaff
+    requiredPermission="reports.read"
+  >
+    <AdminReportsAnalytics />
+  </ProtectedRoute>
+</Route>
 
       <Route path="/admin/knowledge-base">
-        <ProtectedRoute requiredStaff>
-          <KnowledgeBaseManager />
-        </ProtectedRoute>
-      </Route>
+  <ProtectedRoute
+    requiredStaff
+    requiredPermission="knowledge.read"
+  >
+    <KnowledgeBaseManager />
+  </ProtectedRoute>
+</Route>
 
       <Route path="/admin/crm">
-        <ProtectedRoute requiredStaff>
-          <AdminCRM />
-        </ProtectedRoute>
-      </Route>
+  <ProtectedRoute
+    requiredStaff
+    requiredPermission="enquiries.read"
+  >
+    <AdminCRM />
+  </ProtectedRoute>
+</Route>
 
-      <Route path="/admin/booking-offers/new">
-        <ProtectedRoute requiredStaff>
-          <AdminBookingOffer />
-        </ProtectedRoute>
-      </Route>
+     <Route path="/admin/booking-offers/new">
+  <ProtectedRoute
+    requiredStaff
+    requiredPermission="bookings.manage"
+  >
+    <AdminBookingOffer />
+  </ProtectedRoute>
+</Route>
 
       <Route path="/admin/booking-history">
         <ProtectedRoute requiredStaff>
           <AdminBookingsWorkspace />
         </ProtectedRoute>
       </Route>
+
+      <Route path="/admin/catalogue">
+  <ProtectedRoute
+    requiredStaff
+    requiredPermission="tours.read"
+  >
+    <TourCatalogue />
+  </ProtectedRoute>
+</Route>
+
+<Route path="/admin/finance">
+  <ProtectedRoute requiredStaff requiredPermission="finance.read">
+    <AdminFinanceWorkspace />
+  </ProtectedRoute>
+</Route>
+
+<Route path="/admin/support">
+  <ProtectedRoute requiredStaff requiredPermission="support.read">
+    <AdminSupportWorkspace />
+  </ProtectedRoute>
+</Route>
+
+<Route path="/admin/coupons">
+  <ProtectedRoute requiredStaff requiredPermission="coupons.read">
+    <AdminCouponWorkspace />
+  </ProtectedRoute>
+</Route>
 
       <Route path="/admin">
         <ProtectedRoute requiredStaff>

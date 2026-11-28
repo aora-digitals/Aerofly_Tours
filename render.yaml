@@ -1,7 +1,7 @@
 
 services:
   - type: web
-    name: aerofly-tours
+    name: aeroflyy-tours
     runtime: node
     plan: starter
     region: singapore

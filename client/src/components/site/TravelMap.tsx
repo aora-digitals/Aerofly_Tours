@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import {
   MapContainer,
@@ -67,6 +67,7 @@ type TravelMapProps = {
   showRoute?: boolean;
   showStreetView?: boolean;
   height?: number;
+  activeStopId?: number | null;
 };
 
 type RouteResult = {
@@ -389,6 +390,7 @@ export default function TravelMap({
   showRoute = false,
   showStreetView = true,
   height = 430,
+  activeStopId = null,
 }: TravelMapProps) {
   const [mapZoom, setMapZoom] = useState(5);
   const [selectedId, setSelectedId] = useState<string | number | null>(null);
@@ -444,10 +446,28 @@ export default function TravelMap({
     [allFilteredPoints],
   );
 
-  const selected =
-    allFilteredPoints.find((point) => point.id === selectedId) ??
-    allFilteredPoints[0] ??
-    null;
+ const selected =
+  allFilteredPoints.find(
+    (point) =>
+      activeStopId != null &&
+      String(point.id) === String(activeStopId),
+  ) ??
+  allFilteredPoints.find(
+    (point) => String(point.id) === String(selectedId),
+  ) ??
+  allFilteredPoints[0] ??
+  null;
+
+  useEffect(() => {
+  if (!selected) return;
+
+  const row = selectedRowRefs.current.get(selected.id);
+
+  row?.scrollIntoView({
+    block: "nearest",
+    behavior: "smooth",
+  });
+}, [selected?.id]);
 
   const selectedValidPoint =
     selected && isValidMapPoint(selected) ? selected : null;
@@ -465,6 +485,33 @@ export default function TravelMap({
     setSelectedId(point.id);
     setStreetViewOpen(false);
   }, []);
+
+ useEffect(() => {
+  if (activeStopId == null) return;
+
+  const activePoint = visiblePoints.find(
+    (point) => String(point.id) === String(activeStopId),
+  );
+
+  if (!activePoint) return;
+
+  setSelectedId(activePoint.id);
+  setStreetViewOpen(false);
+}, [activeStopId, visiblePoints]);
+
+
+const locationListRef = useRef<HTMLDivElement>(null);
+const selectedRowRefs = useRef(
+  new Map<string | number, HTMLButtonElement>(),
+);
+
+useEffect(() => {
+  if (!selected) return;
+
+  selectedRowRefs.current
+    .get(selected.id)
+    ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}, [selected?.id]);
 
   useEffect(() => {
     // A previous route must not remain displayed after filters change.
@@ -885,26 +932,35 @@ export default function TravelMap({
 
 
 <div
-  className="mt-3 flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-xl border border-[#eee9e1] bg-white"
+  className="mt-3 flex max-h-[360px] min-h-0 flex-col overflow-hidden rounded-xl border border-[#eee9e1] bg-white"
   aria-label="Map location list"
 >
-  <div className="flex shrink-0 items-center justify-between border-b border-[#eee9e1] bg-[#faf9f6] px-4 py-3">
-    <span className="text-sm font-bold text-[#20201e]">
-      All locations
-    </span>
-    <span className="rounded-full bg-[#f26b35]/10 px-2.5 py-1 text-xs font-bold text-[#c94d1c]">
-      {allFilteredPoints.length}
-    </span>
-  </div>
 
-  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+  <div className="flex shrink-0 items-center justify-between border-b border-[#eee9e1] bg-[#faf9f6] px-4 py-3">
+  <span className="text-sm font-bold text-[#20201e]">
+    All locations (one-by-one)
+  </span>
+</div>
+
+ <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
     {allFilteredPoints.length > 0 ? (
       allFilteredPoints.map((point) => {
-        const isSelected = selected?.id === point.id;
+        const isSelected =
+          activeStopId != null
+            ? activeStopId === point.id
+            : selected?.id === point.id;
+
         const hasCoordinates = isValidMapPoint(point);
 
         return (
           <button
+          ref={(element) => {
+    if (element) {
+      selectedRowRefs.current.set(point.id, element);
+    } else {
+      selectedRowRefs.current.delete(point.id);
+    }
+  }}
             key={String(point.id)}
             type="button"
             onClick={() => selectPoint(point)}

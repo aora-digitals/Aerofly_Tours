@@ -176,8 +176,11 @@ export async function issueBookingOffer(
   accessToken: string,
   _staffLegacyUserId: number,
   input: {
-    enquiryId: number;
+    enquiryId?: number;
+    customerAuthId?: string;
     departureId: number;
+    destination: string;
+  travelDates: string;
     adults: number;
     children: number;
     infants: number;
@@ -196,9 +199,25 @@ export async function issueBookingOffer(
 ) {
   const db = supabase(accessToken);
 
-  if (!Number.isInteger(input.enquiryId) || input.enquiryId < 1) {
-    throw new Error("Select a valid enquiry.");
-  }
+  const hasEnquiry = input.enquiryId !== undefined;
+const hasCustomer = Boolean(input.customerAuthId);
+
+if (hasEnquiry === hasCustomer) {
+  throw new Error(
+    "Provide either an enquiry ID or a customer ID, but not both.",
+  );
+}
+
+if (
+  hasEnquiry &&
+  (!Number.isInteger(input.enquiryId) || input.enquiryId! < 1)
+) {
+  throw new Error("Select a valid enquiry.");
+}
+
+if (hasCustomer && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.customerAuthId!)) {
+  throw new Error("Select a valid customer.");
+}
 
   if (!Number.isInteger(input.departureId) || input.departureId < 1) {
     throw new Error("Select a valid departure.");
@@ -221,6 +240,7 @@ export async function issueBookingOffer(
 
   const { data, error } = await db.rpc("staff_issue_booking_offer", {
     p_enquiry_id: input.enquiryId,
+    p_customer_auth_id: input.customerAuthId ?? null,
     p_departure_id: input.departureId,
     p_adults: input.adults,
     p_children: input.children ?? 0,

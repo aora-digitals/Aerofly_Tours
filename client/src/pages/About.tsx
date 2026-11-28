@@ -23,9 +23,9 @@ import {
 import { Link } from "wouter";
 import Header from "@/components/site/Header";
 import Footer from "@/components/site/Footer";
-import EnquiryModal from "@/components/site/EnquiryModal";
 import Reveal from "@/components/site/Reveal";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import { useLocation } from "wouter";
 
 const milestones = [
   {
@@ -105,33 +105,36 @@ function MapReadyHandler({
 }
 
 export default function About() {
-  const [open, setOpen] = useState(false);
+const [, navigate] = useLocation()
 const [mapLoaded, setMapLoaded] = useState(false);
   return (
     <div className="min-h-screen">
       <Header />
       <main>
-        <section className="relative overflow-hidden border-b border-[#e8e4dd] bg-[#f3ede5] py-20 sm:py-28">
-          <div className="container grid gap-10 lg:grid-cols-[1.1fr_.9fr] lg:items-end">
+        <section className="relative overflow-hidden border-b border-[#e8e4dd] bg-[#f3ede5] py-20 sm:py-15">
+          <div className="container mx-auto flex items-center justify-between">
+                <p className="eyebrow">About AeroFly Tours</p>
+                <Link href="/plan-my-trip" className="btn btn-dark mt-7">
+                Plan with AeroFly <ArrowRight size={15} />
+              </Link>
+                </div>
+          <div className="container mx-auto mt-10">
             <div>
-              <div className="eyebrow">About AeroFly Tours</div>
               <h1 className="display mt-4 max-w-[780px] text-5xl font-extrabold sm:text-7xl">
                 The people,
                 <br />
-                <span className="text-[#f26b35]">purpose and progress</span>
+                <span className="text-[#f26b35]"> purpose and progress</span>
                 <br />
-                behind the journey.
+                 <p className="mt-4">behind the journey.</p>
               </h1>
             </div>
-            <div>
-              <p className="max-w-[450px] text-[15px] leading-7 text-[#6f6c66]">
+            <div className="mt-5 mb-5">
+              <p className="max-w-[650px] text-[15px] leading-7 text-[#6f6c66]">
                 AeroFly is a Pune-based travel company being built for people
                 who want thoughtful planning, dependable coordination and a
                 human travel desk from the first question to the safe return.
               </p>
-              <Link href="/plan-my-trip" className="btn btn-dark mt-7">
-                Plan with AeroFly <ArrowRight size={15} />
-              </Link>
+              
             </div>
           </div>
           <div className="container mt-16 grid gap-4 sm:grid-cols-3">
@@ -331,7 +334,7 @@ const [mapLoaded, setMapLoaded] = useState(false);
                 </div>
               </div>
               <button
-                onClick={() => setOpen(true)}
+                onClick={() => navigate("/contact")}
                 className="btn btn-light mt-8"
               >
                 Contact customer care <MessageCircle size={15} />
@@ -475,7 +478,6 @@ const [mapLoaded, setMapLoaded] = useState(false);
         </section>
       </main>
       <Footer />
-      <EnquiryModal open={open} onClose={() => setOpen(false)} />
     </div>
   );
 }
