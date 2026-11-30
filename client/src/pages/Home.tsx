@@ -151,8 +151,8 @@ useEffect(() => {
 
   {/* Responsive hero background */}
   <img
-    src="/imagecopy3.png"
-    // src={heroImage}
+    {/* src="/imagecopy3.png" */}
+    src={heroImage}
     alt="World map featuring iconic travel destinations"
     fetchPriority="high"
     className="
