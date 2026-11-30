@@ -104,7 +104,9 @@ const apiBaseUrls = JSON.parse(
   import.meta.env.VITE_API_BASE_URLS || "{}"
 ) as Record<string, string>;
 
-const hostname = window.location.hostname;
+const hostname = window.location.hostname
+  .toLowerCase()
+  .replace(/^www\./, "");
 
 const apiBaseUrl =
   apiBaseUrls[hostname] ||
@@ -114,7 +116,7 @@ const apiBaseUrl =
 
 if (!apiBaseUrl) {
   throw new Error(
-    `No API base URL configured for ${hostname}`
+    `No API base URL configured for ${window.location.hostname}`
   );
 }
 
