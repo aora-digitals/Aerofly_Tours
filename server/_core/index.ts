@@ -128,6 +128,16 @@ app.use((req, res, next) => {
     })
   );
 
+    // Render backend root response (instead of displaying the frontend).
+  app.get("/", (_req, res) => {
+    res.status(200).json({
+      service: "AeroFly Tours API",
+      status: "running",
+      health: "/healthz",
+      api: "/api/trpc",
+    });
+  });
+
   // Existing Vite development server / production static serving.
   if (process.env.NODE_ENV === "development") {
     await setupVite(app, server);
