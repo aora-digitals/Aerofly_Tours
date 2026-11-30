@@ -45,17 +45,17 @@ export default function Contact() {
                 <ContactItem
                   icon={MapPin}
                   label="Office"
-                  value="Pune, Maharashtra · address to be configured"
+                  value="Office No. 512, West Avenue, Opposite PMRDA, Breman Chowk, Aundh, Pune, Maharashtra 411067"
                 />
                 <ContactItem
                   icon={Phone}
                   label="Phone"
-                  value="+91 20 0000 0000 · placeholder"
+                  value="+91 99707 55684"
                 />
                 <ContactItem
                   icon={Mail}
                   label="Email"
-                  value="hello@aeroflytours.com · placeholder"
+                  value="support@aeroflyytours.com"
                 />
                 <ContactItem
                   icon={Clock3}

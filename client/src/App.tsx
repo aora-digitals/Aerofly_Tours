@@ -1,6 +1,6 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { lazy,useEffect } from "react";
+import { lazy,useEffect ,Suspense} from "react";
 import { Route, Switch } from "wouter";
 
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -116,6 +116,86 @@ function SkipToMainContent() {
   );
 }
 
+function AppLoadingScreen() {
+   return (
+    <div
+      className="relative flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-[#f8f6f2] px-4"
+      role="status"
+      aria-live="polite"
+      aria-label="Restoring your AeroFly session"
+    >
+      {/* Background accents */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-[#f26b35]/[0.06] blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-[#f26b35]/[0.08] blur-3xl"
+      />
+
+      {/* Loading card */}
+      <div className="relative w-full max-w-xl rounded-[36px] border border-[#eee4d9] bg-[#fffdf9] px-8 py-12 text-center shadow-[0_24px_70px_rgba(80,60,40,0.09)] sm:px-14 sm:py-16">
+        {/* Animated airplane */}
+        <div
+          aria-hidden="true"
+          className="relative mx-auto mb-9 flex h-28 w-28 items-center justify-center"
+        >
+          <div className="absolute inset-0 animate-ping rounded-full border-2 border-[#f26b35]/20 [animation-duration:2.5s] motion-reduce:animate-none" />
+
+          <div className="absolute inset-2 animate-[spin_12s_linear_infinite] rounded-full border-2 border-dashed border-[#f26b35]/40 motion-reduce:animate-none" />
+
+          <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl bg-[#fff0e7] text-[#f26b35] shadow-md">
+            <svg
+              viewBox="0 0 24 24"
+              className="h-11 w-11 animate-[bounce_2s_ease-in-out_infinite] motion-reduce:animate-none"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M2.5 16.5 21 12 2.5 7.5l3 4.5-3 4.5Z" />
+              <path d="M5.5 12H21" />
+            </svg>
+          </div>
+        </div>
+
+        <p className="text-xs font-extrabold uppercase tracking-[0.25em] text-[#c94d1c] sm:text-sm">
+          AeroFly Tours
+        </p>
+
+        <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#292724] sm:text-4xl">
+          Welcome aboard!
+        </h1>
+
+        <p className="mx-auto mt-4 max-w-sm text-base leading-7 text-[#77736c] sm:text-lg sm:leading-8">
+          Restoring your AeroFly session…
+          <br />
+          Just a moment while we prepare your journey.
+        </p>
+
+        {/* Animated loading bar */}
+        <div
+          className="mx-auto mt-9 h-2 w-full max-w-[280px] overflow-hidden rounded-full bg-[#f0e8df]"
+          role="progressbar"
+          aria-label="Session restoration in progress"
+          aria-valuetext="Loading"
+        >
+          <div className="h-full w-2/5 animate-[loading-slide_1.5s_ease-in-out_infinite] rounded-full bg-gradient-to-r from-[#f7a16f] to-[#f26b35] motion-reduce:animate-none" />
+        </div>
+      </div>
+
+      <style>{`
+        @keyframes loading-slide {
+          0% { transform: translateX(-110%); }
+          50% { transform: translateX(100%); }
+          100% { transform: translateX(280%); }
+        }
+      `}</style>
+    </div>
+  );
+}
 
 function Router() {
   useEffect(() => {
@@ -132,6 +212,7 @@ function Router() {
       <Route path="/" component={Home} />
 
       <Route path="/tours" component={Tours} />
+      <Route path="/international" component={Tours} />
       <Route path="/tours/:slug" component={TourDetails} />
 
       <Route path="/destinations" component={Destinations} />
@@ -369,8 +450,11 @@ export default function App() {
                 <SkipToMainContent />
 
                 <Toaster />
+
+                 <Suspense fallback={<AppLoadingScreen />}>
                   <Router />
                   <FloatingTravelConcierge />
+                </Suspense>
                   
               </TooltipProvider>
             </CurrencyProvider>

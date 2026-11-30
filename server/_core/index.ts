@@ -128,7 +128,8 @@ app.use((req, res, next) => {
     })
   );
 
-    // Render backend root response (instead of displaying the frontend).
+  // Render-only backend root response.
+if (process.env.RENDER === "true") {
   app.get("/", (_req, res) => {
     res.status(200).json({
       service: "AeroFly Tours API",
@@ -137,6 +138,7 @@ app.use((req, res, next) => {
       api: "/api/trpc",
     });
   });
+}
 
   // Existing Vite development server / production static serving.
   if (process.env.NODE_ENV === "development") {

@@ -25,7 +25,12 @@ export default function Tours() {
   const { user } = useAuth();
   const [search, setSearch] = useState(initial.get("search") ?? "");
   const [kind, setKind] = useState<"all" | "domestic" | "international">(
-    (initial.get("kind") as any) ?? "all",
+    (initial.get("kind") as any) ??
+  (initial.get("kind") as any) ??
+  (window.location.pathname === "/international" ||
+   window.location.pathname === "/international/"
+    ? "international"
+    : "all"),
   );
   const [category, setCategory] = useState(initial.get("category") ?? "");
   const [destination, setDestination] = useState(

@@ -70,26 +70,18 @@ export default function Footer() {
             <div className="flex gap-3">
               <MapPin size={16} className="mt-0.5 shrink-0 text-[#f26b35]" />
               <span>
-                Pune, Maharashtra
-                <br />
-                <span className="text-[11px] text-[#8d8b85]">
-                  Address to be configured
-                </span>
+                Office No. 512, West Avenue, Opposite PMRDA, Breman Chowk, Aundh, Pune, Maharashtra 411067
               </span>
             </div>
             <div className="flex gap-3">
               <Phone size={16} className="mt-0.5 shrink-0 text-[#f26b35]" />
               <span>
-                +91 20 0000 0000
-                <br />
-                <span className="text-[11px] text-[#8d8b85]">
-                  Placeholder contact
-                </span>
+                +91 99707 55684
               </span>
             </div>
             <div className="flex gap-3">
               <Mail size={16} className="mt-0.5 shrink-0 text-[#f26b35]" />
-              <span>hello@aeroflyytours.com</span>
+              <span>support@aeroflyytours.com</span>
             </div>
           </div>
           <Link

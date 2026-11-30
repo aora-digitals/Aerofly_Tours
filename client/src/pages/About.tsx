@@ -31,7 +31,7 @@ const milestones = [
   {
     year: "01",
     title: "A travel desk with a point of view",
-    copy: "AeroFly began with a simple idea: the practical side of travel deserves the same care as the destination itself.",
+    copy: "AeroFlyy began with a simple idea: the practical side of travel deserves the same care as the destination itself.",
     icon: Sparkles,
   },
   {
@@ -68,7 +68,7 @@ const recognitions = [
   {
     icon: Trophy,
     title: "Customer-first travel desk",
-    copy: "AeroFly’s operating principle: make the next step clear, then stay close to it.",
+    copy: "AeroFlyy’s operating principle: make the next step clear, then stay close to it.",
   },
   {
     icon: Award,
@@ -78,7 +78,7 @@ const recognitions = [
   {
     icon: Newspaper,
     title: "A story still being written",
-    copy: "News, awards and verified felicitations will be added here as AeroFly’s company record grows.",
+    copy: "News, awards and verified felicitations will be added here as AeroFlyy’s company record grows.",
   },
 ];
 
@@ -113,9 +113,9 @@ const [mapLoaded, setMapLoaded] = useState(false);
       <main>
         <section className="relative overflow-hidden border-b border-[#e8e4dd] bg-[#f3ede5] py-20 sm:py-15">
           <div className="container mx-auto flex items-center justify-between">
-                <p className="eyebrow">About AeroFly Tours</p>
+                <p className="eyebrow">About AeroFlyy Tours</p>
                 <Link href="/plan-my-trip" className="btn btn-dark mt-7">
-                Plan with AeroFly <ArrowRight size={15} />
+                Plan with AeroFlyy <ArrowRight size={15} />
               </Link>
                 </div>
           <div className="container mx-auto mt-10">
@@ -130,7 +130,7 @@ const [mapLoaded, setMapLoaded] = useState(false);
             </div>
             <div className="mt-5 mb-5">
               <p className="max-w-[650px] text-[15px] leading-7 text-[#6f6c66]">
-                AeroFly is a Pune-based travel company being built for people
+                AeroFlyy is a Pune-based travel company being built for people
                 who want thoughtful planning, dependable coordination and a
                 human travel desk from the first question to the safe return.
               </p>
@@ -163,7 +163,7 @@ const [mapLoaded, setMapLoaded] = useState(false);
               <p className="mt-6 text-[14px] leading-7 text-[#6f6c66]">
                 Some people travel for a table in a new neighbourhood. Some for
                 the trail, the family story or the first glimpse of a city they
-                have only seen from a window. AeroFly starts there—with your
+                have only seen from a window. AeroFlyy starts there—with your
                 reason to go.
               </p>
             </div>
@@ -278,7 +278,7 @@ const [mapLoaded, setMapLoaded] = useState(false);
                   The moments we are proud to build.
                 </h2>
                 <p className="mt-5 text-[14px] leading-7 text-[#6f6c66]">
-                  This is AeroFly’s growing company wall: a place for verified
+                  This is AeroFlyy’s growing company wall: a place for verified
                   awards, partner felicitations, customer milestones and
                   meaningful news as the team earns them.
                 </p>
@@ -295,7 +295,7 @@ const [mapLoaded, setMapLoaded] = useState(false);
                         {item.copy}
                       </p>
                       <div className="mt-6 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.12em] text-[#92928b]">
-                        <CalendarDays size={12} /> AeroFly journal
+                        <CalendarDays size={12} /> AeroFlyy journal
                       </div>
                     </div>
                   </Reveal>
@@ -307,7 +307,7 @@ const [mapLoaded, setMapLoaded] = useState(false);
         <section className="section">
           <div className="container grid gap-6 lg:grid-cols-[.85fr_1.15fr]">
             <div className="rounded-2xl bg-[#f26b35] p-8 text-white sm:p-10">
-              <div className="eyebrow text-white/70">Customer care</div>
+              <div className="eyebrow text-white/60">Customer care</div>
               <h2 className="mt-4 font-['Manrope'] text-3xl font-extrabold">
                 A real person for the next question.
               </h2>
@@ -317,17 +317,16 @@ const [mapLoaded, setMapLoaded] = useState(false);
               </p>
               <div className="mt-8 space-y-4 text-[13px]">
                 <a
-                  href="tel:+912000000000"
+                  href="tel:+919970755684"
                   className="flex items-center gap-3 hover:underline"
                 >
-                  <Phone size={16} /> +91 20 0000 0000{" "}
-                  <span className="text-white/60">(configure)</span>
+                  <Phone size={16} /> +91 99707 55684{" "}
                 </a>
                 <a
-                  href="mailto:care@aeroflytours.com"
+                  href="mailto:support@aeroflyytours.com"
                   className="flex items-center gap-3 hover:underline"
                 >
-                  <Mail size={16} /> care@aeroflytours.com
+                  <Mail size={16} /> support@aeroflyytours.com
                 </a>
                 <div className="flex items-center gap-3">
                   <Clock3 size={16} /> Monday–Saturday · 9am–7pm
@@ -389,7 +388,7 @@ const [mapLoaded, setMapLoaded] = useState(false);
                   </h2>
                   <p className="mt-5 text-[14px] leading-7 text-[#6f6c66]">
                     Our office location is centred in Pune, Maharashtra. The
-                    exact address can be configured by the AeroFly team as the
+                    exact address can be configured by the AeroFlyy team as the
                     company workspace grows.
                   </p>
                 </div>
@@ -400,23 +399,23 @@ const [mapLoaded, setMapLoaded] = useState(false);
                     </div>
                     <div>
                       <div className="font-['Manrope'] text-[16px] font-extrabold">
-                        AeroFly Tours · Pune
+                        AeroFlyy Tours · Pune
                       </div>
                       <div className="mt-1 text-[12px] leading-5 text-[#77736c]">
-                        Maharashtra, India
+                        Office No. 512, West Avenue, Opposite PMRDA, Breman Chowk, Aundh, Pune, Maharashtra 411067
                         <br />
                         Travel desk · 9am–7pm
                       </div>
                     </div>
                   </div>
-                  <a
-                    href="https://www.google.com/maps/search/?api=1&query=Pune%2C%20Maharashtra"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn btn-dark mt-6 w-full"
-                  >
-                    Open directions <ArrowRight size={15} />
-                  </a>
+               <a
+  href="https://www.google.com/maps/place/West+Avenue/@18.5636732,73.8109536,17z/data=!3m1!4b1!4m6!3m5!1s0x3bc2bf3cf6fd485f:0x3807395fe0ddce1e!8m2!3d18.5636732!4d73.8135285!16s%2Fg%2F11fszzg05q?entry=ttu&g_ep=EgoyMDI2MTEyMy4wIKXMDSoASAFQAw%3D%3D"
+  target="_blank"
+  rel="noopener noreferrer"
+  className="btn btn-dark mt-6 w-full"
+>
+  Open Direction <ArrowRight size={15} />
+</a>
                 </div>
               </div>
               <div className="relative overflow-hidden rounded-2xl border border-[#e8e4dd] bg-white shadow-[0_18px_44px_rgba(29,25,20,.08)]">
@@ -439,7 +438,7 @@ const [mapLoaded, setMapLoaded] = useState(false);
     </div>
 
     <div className="mt-2 text-[12px] text-[#6f6c66]">
-      AeroFly Tours travel desk
+      AeroFlyy Tours travel desk
     </div>
 
     <div className="mt-5 flex items-center gap-2 rounded-full bg-white/80 px-3 py-2 text-[10px] font-bold uppercase tracking-[.12em] text-[#c94d1c]">
@@ -449,29 +448,18 @@ const [mapLoaded, setMapLoaded] = useState(false);
   </div>
 </div>
 
-               <MapContainer
-  center={[18.5204, 73.8567]}
-  zoom={13}
-  scrollWheelZoom={false}
-  style={{ height: 320, width: "100%" }}
->
- <MapReadyHandler
-    onReady={() => setMapLoaded(true)}
+        <div className="relative h-[400px] w-full overflow-hidden rounded-xl border">
+  <iframe
+    title="AeroFlyy Tours Office - West Avenue, Aundh Pune"
+    src="https://maps.google.com/maps?output=embed&z=17&t=h&q=West%20Avenue%2C%20Aundh%2C%20Pune%2C%20Maharashtra&ll=18.5636732%2C73.8135285"
+    width="100%"
+    height="100%"
+    style={{ border: 0 }}
+    loading="lazy"
+    referrerPolicy="no-referrer-when-downgrade"
+    allowFullScreen
   />
-  <TileLayer
-    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-    url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-    eventHandlers={{
-      load: () => setMapLoaded(true),
-      tileerror: () => {
-        // A failed tile should not necessarily hide the map container.
-      },
-    }}
-  />
-  <Marker position={[18.5204, 73.8567]}>
-    <Popup>AeroFly Tours — Pune</Popup>
-  </Marker>
-</MapContainer>
+</div>
               </div>
             </div>
           </div>
