@@ -18,6 +18,42 @@ async function startServer() {
   // Do not disclose the Express implementation.
   app.disable("x-powered-by");
 
+  // CORS configuration for production and local frontend domains.
+const allowedOrigins = new Set(
+  (process.env.ALLOWED_ORIGINS ?? "")
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean)
+);
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+
+  if (origin && allowedOrigins.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader(
+      "Access-Control-Allow-Methods",
+      "GET, POST, OPTIONS"
+    );
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Authorization, Content-Type, trpc-accept"
+    );
+    res.setHeader("Vary", "Origin");
+  }
+
+  if (req.method === "OPTIONS") {
+    if (origin && !allowedOrigins.has(origin)) {
+      return res.sendStatus(403);
+    }
+
+    return res.sendStatus(204);
+  }
+
+  next();
+});
+
   // Baseline HTTP security headers.
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
