@@ -56,6 +56,31 @@ button { cursor: pointer; }
 .btn-light { color: var(--ink); background: #fff; }
 .btn-light:hover { background: #fff4ec; }
 
+
+/* AeroFly Tours - Stacked Homepage Sections */
+
+.tour-stack-panel {
+  position: sticky;
+  top: 80px;
+  min-height: calc(100vh - 80px);
+  border-radius: 24px 24px 0 0;
+  overflow: hidden;
+  transition: transform 0.5s ease, box-shadow 0.5s ease;
+  will-change: transform;
+}
+
+/* Smooth navigation */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Better mobile stacking */
+@media (max-width: 640px) {
+  .tour-stack-panel {
+    border-radius: 20px 20px 0 0;
+  }
+}
+
 /* =========================================
    AeroFly Tours — Reusable Admin Buttons
    ========================================= */

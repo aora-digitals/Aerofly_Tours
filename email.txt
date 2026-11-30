@@ -1,0 +1,74 @@
+4. Complete notification matrix
+Here is the consolidated configuration you can use as the development specification.
+No.	Event	Recipient	Email source
+1	Registration	Customer	Supabase Auth / notification service
+2	Verification	Customer	Supabase Auth
+3	Welcome	Customer	Notification service
+4	Password reset	Customer	Supabase Auth
+5	New enquiry	Customer + Sales	Notification service
+6	Booking proposal	Customer	Notification service
+7	Proposal accepted	Customer + Staff	Notification service
+8	Payment completed	Customer + Finance	Notification service
+9	Payment verified	Customer + Finance	Notification service
+10	Travel reminder	Customer + Operations	Scheduled notification service
+11	Booking cancellation	Customer + Staff	Notification service
+12	Refund completed	Customer + Finance	Notification service
+
+Recommended AeroFly email domain structure
+Business communication
+Hostinger
+
+info@aero.com
+
+sales@aero.com
+
+bookings@aero.com
+
+accounts@aero.com
+
+
+Authentication
+Supabase Auth
+
+no-reply@auth.aero.com
+
+support@auth.aero.com
+
+
+Transactional notifications
+Email API
+
+notifications@notify.aero.com
+
+bookings@notify.aero.com
+
+receipts@notify.aero.com
+
+
+Marketing
+Marketing platform
+
+offers@news.aero.com
+
+travel@news.aero.com
+
+
+AeroFly Tours – Email identities
+Recommended structure
+
+Department / purpose	Sender email
+Customer welcome	welcome@aero.com
+Email verification	auth@aero.com
+Password reset	auth@aero.com
+General notifications	notifications@aero.com
+Customer enquiries	sales@aero.com
+Booking proposals	bookings@aero.com
+Booking acceptance	bookings@aero.com
+Payment receipts	accounts@aero.com
+Payment verification	accounts@aero.com
+Travel reminders	travel@aero.com
+Cancellation confirmation	bookings@aero.com
+Refund confirmation	accounts@aero.com
+Marketing campaigns	offers@aero.com
+Staff/system alerts	system@aero.com
+Customer support	support@aero.com

@@ -64,7 +64,7 @@ const isOrganizationMember = roles.some(
           >
             <span className="grid h-10 w-10 place-items-center rounded-full text-white">
               {/* <span className="text-[16px] font-black italic">A</span> */}
-              <img src="/image.png" alt="AeroFlyy Logo" />
+              <img src="/logo.png" alt="AeroFlyy Logo" />
             </span>
             <span className="leading-none">
               <span className="reveal eyebrow text-[#ffb18c]">
@@ -150,7 +150,10 @@ const isOrganizationMember = roles.some(
     <button
       type="button"
       onClick={() => navigate("/login")}
-      className="rounded-full border border-orange-700 px-4 py-2 text-sm font-bold text-orange-800 transition hover:bg-orange-50"
+      className="rounded-full border 
+      border-orange-700 px-4 py-2 text-sm 
+      font-bold text-orange-800 transition 
+      hover:bg-orange-50"
     >
       Customer login
     </button>
@@ -158,10 +161,12 @@ const isOrganizationMember = roles.some(
 )}
             <Link
               href="/plan-my-trip"
-              className="btn btn-primary min-h-10 px-4 text-[12px]"
+              className="btn btn-primary 
+              min-h-10 px-4 text-[12px]"
             >
               Plan my trip <ArrowRight size={14} />
             </Link>
+
             {user && <button
   type="button"
   onClick={() => void logout()}
@@ -212,22 +217,29 @@ const isOrganizationMember = roles.some(
                 />
               </div>
               {/* <LanguageSelect/> */}
-              <Link
-                href="/plan-my-trip"
-                onClick={() => setOpen(false)}
-                className="btn btn-primary mt-4"
-              >
-                Plan my trip <ArrowRight size={14} />
-              </Link>
-              <button
-                onClick={() => {
-                  setOpen(false);
-                  navigate("/login");
-                }}
-                className="mt-3 py-2 text-left text-[13px] font-semibold text-[#6f6c66]"
-              >
-                Customer login
-              </button>
+
+              <div className="flex flex gap-3">
+                <Link
+                  href="/plan-my-trip"
+                  onClick={() => setOpen(false)}
+                  className="btn btn-primary mt-4 inline-flex items-center justify-center gap-2"
+                >
+                  Plan my trip
+                  <ArrowRight size={14} />
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    navigate("/login");
+                  }}
+                  className="inline-flex items-center justify-center rounded-full border border-orange-700 px-4 py-2 text-sm 
+                  font-bold text-orange-800 transition hover:bg-orange-50"
+                >
+                  Customer login
+                </button>
+              </div>
             </nav>
           </div>
         )}

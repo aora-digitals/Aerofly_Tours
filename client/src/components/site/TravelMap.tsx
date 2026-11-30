@@ -654,8 +654,8 @@ useEffect(() => {
   }, [selectedValidPoint, validPoints]);
 
   return (
-    <section
-      className="rounded-2xl border border-[#e8e4dd] bg-white p-4 sm:p-5"
+    <section 
+      className="rounded-2xl border border-[#e8e4dd] bg-white p-4 sm:p-5 mx-15"
       aria-label={title}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">

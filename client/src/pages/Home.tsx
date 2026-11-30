@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { useState } from "react";
+import { useState ,useEffect} from "react";
 import { Link } from "wouter";
 import Header from "@/components/site/Header";
 import Footer from "@/components/site/Footer";
@@ -68,6 +68,73 @@ export default function Home() {
 
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [activeTourSection, setActiveTourSection] = useState(0);
+const [showTourDots, setShowTourDots] = useState(false);
+
+const tourSectionIds = [
+  "domestic-favourites",
+  "international-escapes",
+  "honeymoon-escapes",
+  "family-journeys",
+  "seasonal-routes",
+];
+
+useEffect(() => {
+  const sections = tourSectionIds
+    .map((id) => document.getElementById(id))
+    .filter((element): element is HTMLElement => element !== null);
+
+  if (!sections.length) return;
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const visibleSections = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort(
+          (a, b) =>
+            b.intersectionRatio - a.intersectionRatio
+        );
+
+      if (visibleSections.length) {
+        const activeId = visibleSections[0].target.id;
+        const index = tourSectionIds.indexOf(activeId);
+
+        if (index !== -1) {
+          setActiveTourSection(index);
+        }
+      }
+    },
+    {
+      root: null,
+      rootMargin: "-20% 0px -35% 0px",
+      threshold: [0, 0.15, 0.3, 0.5, 0.7],
+    }
+  );
+
+  sections.forEach((section) => observer.observe(section));
+
+  return () => observer.disconnect();
+}, []);
+
+useEffect(() => {
+  const domesticSection = document.getElementById("domestic-favourites");
+
+  if (!domesticSection) return;
+
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      setShowTourDots(entry.isIntersecting);
+    },
+    {
+      threshold: 0,
+      rootMargin: "0px 0px -10% 0px",
+    }
+  );
+
+  observer.observe(domesticSection);
+
+  return () => observer.disconnect();
+}, []);
 
   const destinations =
     data?.destinations?.filter((item) => item.featured).slice(0, 4) ?? [];
@@ -79,58 +146,85 @@ export default function Home() {
     <div className="min-h-screen bg-[#fbfaf8]">
       <Header />
       <main>
-        <section className="relative min-h-[650px] overflow-hidden bg-[#191918] text-white">
-         <img
-  src="/imagecopy3.png"
-  // src={heroImage}
-  alt="World map featuring iconic travel destinations"
-  className="absolute inset-0 z-0 h-full w-full object-cover object-center"
-/>
-          <div className="absolute inset-0 bg-gradient-to-r from-[#111110]/90 via-[#111110]/55 to-transparent" />
-          <div className="relative mx-auto flex min-h-[650px] max-w-[1240px] items-center px-6 py-20 sm:px-8 lg:px-10">
-            <div className="max-w-[680px]">
-              <div className="reveal eyebrow text-[#ffb18c]">
-                Thoughtful travel, from Home to the world
-              </div>
-              <h1 className="display reveal reveal-delay-1 mt-5 max-w-[680px] text-[52px] font-extrabold sm:text-[72px]">
-                Your journey.
-                <br />
-                <span className="text-[#ff9c70]">Our responsibility.</span>
-              </h1>
-              <p className="reveal reveal-delay-2 mt-7 max-w-[540px] text-[16px] leading-7 text-white/78 sm:text-[18px]">
-                Complete domestic and international travel solutions, from
-                planning and visas to flights, stays, sightseeing and a safe
-                return.
-              </p>
-              <div className="reveal reveal-delay-3 mt-9 flex flex-wrap gap-3">
-                <Link href="/tours" className="btn btn-primary">
-                  Explore tours <ArrowRight size={16} />
-                </Link>
-                <button
-                  onClick={() => setEnquiryOpen(true)}
-                  className="btn border border-white/25 bg-white/10 text-white backdrop-blur hover:bg-white hover:text-[#181817]"
-                >
-                  Plan my trip
-                </button>
-              </div>
-            </div>
-            <div className="drift absolute bottom-10 right-[9%] hidden rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-md lg:block">
-              <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 place-items-center rounded-full bg-[#f26b35]">
-                  <MapPinned size={18} />
-                </div>
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-[.15em] text-white/55">
-                    Travel desk
-                  </div>
-                  <div className="mt-1 text-[13px] font-semibold">
-                    Ready when your route is
-                  </div>
-                </div>
-              </div>
-            </div>
+        
+<section className="relative min-h-[560px] overflow-hidden bg-[#191918] text-white sm:min-h-[620px] lg:min-h-[680px]">
+
+  {/* Responsive hero background */}
+  <img
+    src="/imagecopy3.png"
+    // src={heroImage}
+    alt="World map featuring iconic travel destinations"
+    fetchPriority="high"
+    className="
+      absolute inset-0 z-0
+      h-full w-full
+      object-cover
+      object-[center_45%]
+      sm:object-center
+    "
+  />
+
+  {/* Responsive overlay */}
+  <div className="absolute inset-0 z-0 bg-gradient-to-r from-[#111110]/90 via-[#111110]/55 to-[#111110]/15" />
+
+  {/* Hero content */}
+  <div className="relative z-10 mx-auto flex min-h-[560px] max-w-[1240px] items-center px-5 py-16 sm:min-h-[620px] sm:px-8 sm:py-20 lg:min-h-[680px] lg:px-10">
+
+    <div className="max-w-[680px]">
+
+      <div className="reveal eyebrow text-[#ffb18c]">
+        Thoughtful travel, from Home to the world
+      </div>
+
+      <h1 className="display reveal reveal-delay-1 mt-5 max-w-[680px] text-[36px] font-extrabold leading-tight sm:text-[56px] lg:text-[72px]">
+        Your journey.
+        <br />
+        <span className="text-[#ff9c70]">
+          Our responsibility.
+        </span>
+      </h1>
+
+      <p className="reveal reveal-delay-2 mt-6 max-w-[540px] text-[14px] leading-6 text-white/80 sm:mt-7 sm:text-[18px] sm:leading-7">
+        Complete domestic and international travel solutions, from
+        planning and visas to flights, stays, sightseeing and a safe
+        return.
+      </p>
+
+      <div className="reveal reveal-delay-3 mt-8 flex flex-wrap gap-3 sm:mt-9">
+        <Link href="/tours" className="btn btn-primary">
+          Explore tours <ArrowRight size={16} />
+        </Link>
+
+        <button
+          onClick={() => setEnquiryOpen(true)}
+          className="btn border border-white/25 bg-white/10 text-white backdrop-blur hover:bg-white hover:text-[#181817]"
+        >
+          Plan my trip
+        </button>
+      </div>
+
+    </div>
+
+    {/* Travel desk card */}
+    <div className="drift absolute bottom-10 right-[9%] hidden rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-md lg:block">
+      <div className="flex items-center gap-3">
+        <div className="grid h-10 w-10 place-items-center rounded-full bg-[#f26b35]">
+          <MapPinned size={18} />
+        </div>
+        <div>
+          <div className="text-[11px] font-bold uppercase tracking-[.15em] text-white/55">
+            Travel desk
           </div>
-        </section>
+          <div className="mt-1 text-[13px] font-semibold">
+            Ready when your route is
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
 
         <section className="relative z-10 -mt-12">
           <div className="container">
@@ -278,40 +372,129 @@ export default function Home() {
             <Reveal>
               <DemoTripExplorer />
             </Reveal>
-            <TourSection
-              title="Domestic favourites"
-              eyebrow="India, thoughtfully"
-              tours={data?.domesticTours ?? []}
-              loading={isLoading}
-              muted
-            />
-            <TourSection
-              title="International escapes"
-              eyebrow="Beyond the familiar"
-              tours={data?.internationalTours ?? []}
-              loading={isLoading}
-            />
 
-            <TourSection
-              title="Honeymoon escapes"
-              eyebrow="For two"
-              tours={data?.honeymoonTours ?? []}
-              loading={isLoading}
-              muted
-            />
-            <TourSection
-              title="Family journeys"
-              eyebrow="Together time"
-              tours={data?.familyTours ?? []}
-              loading={isLoading}
-            />
-            <TourSection
-              title="Seasonal routes"
-              eyebrow="Travel with the moment"
-              tours={data?.seasonalTours ?? []}
-              loading={isLoading}
-              muted
-            />
+
+            {/* Stacked Tour Discovery Experience */}
+<div className="relative" id="tour-discovery-stack">
+
+  {/* Right-side section navigation */}
+  {showTourDots && (
+  <nav
+    aria-label="Tour categories navigation"
+    className="
+      fixed right-2 sm:right-5 top-1/2 z-[60]
+      flex -translate-y-1/2
+      flex-col items-center gap-2 sm:gap-3
+      rounded-full border border-[#ead8cc]
+      bg-white/90 px-2 sm:px-3 py-3 sm:py-4
+      shadow-lg backdrop-blur-md
+    "
+  >
+    {[
+      { id: "domestic-favourites", label: "Domestic favourites" },
+      { id: "international-escapes", label: "International escapes" },
+      { id: "honeymoon-escapes", label: "Honeymoon escapes" },
+      { id: "family-journeys", label: "Family journeys" },
+      { id: "seasonal-routes", label: "Seasonal routes" },
+    ].map((item, index) => (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() =>
+          document.getElementById(item.id)?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          })
+        }
+        aria-label={`Go to ${item.label}`}
+        title={item.label}
+        className="group flex items-center justify-center p-1"
+      >
+        <span
+          className={`
+            block rounded-full transition-all duration-300
+            ${
+              activeTourSection === index
+                ? "h-7 w-2.5 bg-[#f26b35]"
+                : "h-2.5 w-2.5 bg-[#d8c7bb] group-hover:bg-[#f26b35]"
+            }
+          `}
+        />
+      </button>
+    ))}
+  </nav>
+)}
+
+  {/* 01 - Domestic */}
+ <section
+  id="domestic-favourites"
+  className="tour-stack-panel z-10 bg-[#fffaf6] shadow-lg"
+>
+    <TourSection
+      title="Domestic favourites"
+      eyebrow="India, thoughtfully"
+      tours={data?.domesticTours ?? []}
+      loading={isLoading}
+      muted
+    />
+  </section>
+
+  {/* 02 - International */}
+ <section
+  id="international-escapes"
+  className="tour-stack-panel z-20 bg-white shadow-lg"
+>
+    <TourSection
+      title="International escapes"
+      eyebrow="Beyond the familiar"
+      tours={data?.internationalTours ?? []}
+      loading={isLoading}
+    />
+  </section>
+
+  {/* 03 - Honeymoon */}
+ <section
+  id="honeymoon-escapes"
+  className="tour-stack-panel z-30 bg-[#fffaf6] shadow-lg"
+>
+    <TourSection
+      title="Honeymoon escapes"
+      eyebrow="For two"
+      tours={data?.honeymoonTours ?? []}
+      loading={isLoading}
+      muted
+    />
+  </section>
+
+  {/* 04 - Family */}
+  <section
+  id="family-journeys"
+  className="tour-stack-panel z-40 bg-white shadow-lg"
+>
+    <TourSection
+      title="Family journeys"
+      eyebrow="Together time"
+      tours={data?.familyTours ?? []}
+      loading={isLoading}
+    />
+  </section>
+
+  {/* 05 - Seasonal */}
+  <section
+  id="seasonal-routes"
+  className="tour-stack-panel z-50 bg-[#fffaf6] shadow-lg"
+>
+    <TourSection
+      title="Seasonal routes"
+      eyebrow="Travel with the moment"
+      tours={data?.seasonalTours ?? []}
+      loading={isLoading}
+      muted
+    />
+  </section>
+
+</div>
+
           </>
         )}
 

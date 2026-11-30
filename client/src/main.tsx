@@ -100,15 +100,31 @@ console.error("[API Mutation Error]", {
     }
   });
 
-const apiBaseUrl = (
-  import.meta.env.VITE_API_BASE_URL ?? ""
-).replace(/\/+$/, "");
+const apiBaseUrls = JSON.parse(
+  import.meta.env.VITE_API_BASE_URLS || "{}"
+) as Record<string, string>;
+
+const hostname = window.location.hostname;
+
+const apiBaseUrl =
+  apiBaseUrls[hostname] ||
+  (import.meta.env.DEV
+    ? "http://localhost:3000"
+    : "");
+
+if (!apiBaseUrl) {
+  throw new Error(
+    `No API base URL configured for ${hostname}`
+  );
+}
+
+const normalizedApiBaseUrl = apiBaseUrl.replace(/\/+$/, "");
 
 const trpcClient =
   trpc.createClient({
     links: [
       httpBatchLink({
-        url: `${apiBaseUrl}/api/trpc`,
+        url: `${normalizedApiBaseUrl}/api/trpc`,
 
         transformer: superjson,
 
