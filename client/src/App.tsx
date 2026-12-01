@@ -162,7 +162,7 @@ function AppLoadingScreen() {
         </div>
 
         <p className="text-xs font-extrabold uppercase tracking-[0.25em] text-[#c94d1c] sm:text-sm">
-          AeroFly Tours
+          AeroFlyy Tours
         </p>
 
         <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#292724] sm:text-4xl">
@@ -170,7 +170,7 @@ function AppLoadingScreen() {
         </h1>
 
         <p className="mx-auto mt-4 max-w-sm text-base leading-7 text-[#77736c] sm:text-lg sm:leading-8">
-          Restoring your AeroFly session…
+          Restoring your AeroFlyy session…
           <br />
           Just a moment while we prepare your journey.
         </p>

@@ -27,7 +27,7 @@ const CONTACT_TOPICS = [
 
 const CONTACT_QUESTIONS: Record<string, string[]> = {
   "General enquiry": [
-    "How can I contact AeroFly Tours?",
+    "How can I contact AeroFlyy Tours?",
     "What are your office hours?",
     "How do I get assistance?",
   ],
@@ -226,7 +226,7 @@ commonQuestion: "",
               Thank you. We have your note.
             </h2>
             <p className="mx-auto mt-3 max-w-[340px] text-[14px] leading-6 text-[#6f6c66]">
-              An AeroFly travel expert will contact you shortly to shape the
+              An AeroFlyy travel expert will contact you shortly to shape the
               right next step.
             </p>
             <button className="btn btn-dark mt-7" onClick={onClose}>
@@ -237,7 +237,7 @@ commonQuestion: "",
           <>
             
 <div className="eyebrow">
-  {isTourEnquiry ? "Your next journey" : "Contact AeroFly Tours"}
+  {isTourEnquiry ? "Your next journey" : "Contact AeroFlyy Tours"}
 </div>
 
 <h2 className="mt-2 pr-8 font-['Manrope'] text-3xl font-extrabold tracking-[-.055em]">
@@ -375,7 +375,7 @@ commonQuestion: "",
                   />
                   <span>
                     I confirm that the contact details and travel preferences
-                    I've provided are correct, and I want AeroFly Tours to
+                    I've provided are correct, and I want AeroFlyy Tours to
                     receive this enquiry and contact me about my travel request.
                   </span>
                 </label>
