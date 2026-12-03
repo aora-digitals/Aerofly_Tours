@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { recordCustomerActivity } from "@/lib/customer";
+import { supabase } from "@/lib/supabase";
 
 type Props = {
   open?: boolean;
@@ -14,6 +15,21 @@ type Props = {
     title: string;
     slug: string;
   } | null;
+};
+
+const toISTISOString = (date: string, time: string): string => {
+  if (!date || !time) {
+    throw new Error("Please select a valid date and time.");
+  }
+
+  // Interpret the selected date/time explicitly as Indian Standard Time.
+  const istDate = new Date(`${date}T${time}:00+05:30`);
+
+  if (Number.isNaN(istDate.getTime())) {
+    throw new Error("Invalid date or time selected.");
+  }
+
+  return istDate.toISOString();
 };
 
 export default function CustomerCareBooking({
@@ -28,6 +44,7 @@ export default function CustomerCareBooking({
     null,
   );
   const { user } = useAuth();
+  const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -41,9 +58,17 @@ export default function CustomerCareBooking({
     purpose: "Plan my trip",
     durationMinutes: 30,
     preferredTravelStartDate: "",
-preferredTravelEndDate: "",
-budgetPerPerson: "",
+    preferredTravelEndDate: "",
+    budgetPerPerson: "",
   });
+
+  const travelDateError =
+    form.preferredTravelStartDate &&
+    form.preferredTravelEndDate &&
+    form.preferredTravelEndDate <= form.preferredTravelStartDate
+      ? "Travel end date must be after the start date."
+      : "";
+
   const callback = trpc.callback.request.useMutation({
     onSuccess: ({ reference }) => {
       setSent({ type: "callback", reference });
@@ -73,64 +98,146 @@ budgetPerPerson: "",
   if (!open) return null;
   const update = (key: keyof typeof form, value: string | number) =>
     setForm((current) => ({ ...current, [key]: value }));
-  const submit = (event: React.FormEvent) => {
+
+  const toISTISOString = (date: string, time: string): string => {
+    if (!date || !time) {
+      throw new Error("Please select a valid date and time.");
+    }
+
+    // Interpret the form's date and time as IST (UTC+05:30).
+    const timestamp = new Date(`${date}T${time}:00+05:30`);
+
+    if (Number.isNaN(timestamp.getTime())) {
+      throw new Error("Invalid appointment date or time.");
+    }
+
+    return timestamp.toISOString();
+  };
+
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (mode === "callback") {
-      callback.mutate({
-        name: form.name,
-        email: form.email,
-        phone: form.phone,
-        reason: form.reason,
-        preferredAt:
-          form.callbackDate && form.callbackTime
-            ? new Date(`${form.callbackDate}T${form.callbackTime}`)
-            : undefined,
-      
-      ...(tour
-  ? {
-      tourId: tour.id,
-      tourTitle: tour.title,
-      tourSlug: tour.slug,
-      preferredTravelStartDate:
-        form.preferredTravelStartDate || undefined,
-      preferredTravelEndDate:
-        form.preferredTravelEndDate || undefined,
-      budgetPerPerson: form.budgetPerPerson
-        ? Number(form.budgetPerPerson)
-        : undefined,
+
+    if (busy) return;
+
+    if (travelDateError) {
+      toast.error(travelDateError);
+      return;
     }
-  : {}),
-          });
-    } else {
-      appointment.mutate({
-        name: form.name,
-        email: form.email,
-        phone: form.phone,
-        appointmentAt: new Date(
-          `${form.appointmentDate}T${form.appointmentTime}`,
-        ),
-        durationMinutes: form.durationMinutes,
-        mode: form.appointmentMode,
-        purpose: form.purpose,
-      
-      ...(tour
-  ? {
-      tourId: tour.id,
-      tourTitle: tour.title,
-      tourSlug: tour.slug,
-      preferredTravelStartDate:
-        form.preferredTravelStartDate || undefined,
-      preferredTravelEndDate:
-        form.preferredTravelEndDate || undefined,
-      budgetPerPerson: form.budgetPerPerson
-        ? Number(form.budgetPerPerson)
-        : undefined,
-    }
-  : {}),
+
+    setBusy(true);
+
+    try {
+      const payload =
+        mode === "callback"
+          ? {
+              type: "callback" as const,
+              name: form.name,
+              email: form.email,
+              phone: form.phone,
+              reason: form.reason,
+
+              // Callback time: IST -> UTC
+              preferredAt:
+                form.callbackDate && form.callbackTime
+                  ? toISTISOString(form.callbackDate, form.callbackTime)
+                  : undefined,
+
+              ...(tour
+                ? {
+                    tourId: tour.id,
+                    tourTitle: tour.title,
+                    tourSlug: tour.slug,
+                    preferredTravelStartDate:
+                      form.preferredTravelStartDate || undefined,
+                    preferredTravelEndDate:
+                      form.preferredTravelEndDate || undefined,
+                    budgetPerPerson: form.budgetPerPerson
+                      ? Number(form.budgetPerPerson)
+                      : undefined,
+                  }
+                : {}),
+            }
+          : {
+              type: "appointment" as const,
+              name: form.name,
+              email: form.email,
+              phone: form.phone,
+
+              // Appointment time: IST -> UTC
+              appointmentAt: toISTISOString(
+                form.appointmentDate,
+                form.appointmentTime,
+              ),
+
+              durationMinutes: form.durationMinutes,
+              mode: form.appointmentMode,
+              purpose: form.purpose,
+
+              ...(tour
+                ? {
+                    tourId: tour.id,
+                    tourTitle: tour.title,
+                    tourSlug: tour.slug,
+                    preferredTravelStartDate:
+                      form.preferredTravelStartDate || undefined,
+                    preferredTravelEndDate:
+                      form.preferredTravelEndDate || undefined,
+                    budgetPerPerson: form.budgetPerPerson
+                      ? Number(form.budgetPerPerson)
+                      : undefined,
+                  }
+                : {}),
+            };
+
+      const { data, error } = await supabase.functions.invoke(
+        "customer-care-request",
+        { body: payload },
+      );
+
+      if (error) throw error;
+
+      if (!data?.success) {
+        throw new Error(data?.error || "Request submission failed");
+      }
+
+      setSent({
+        type: mode,
+        reference: data.reference,
       });
+
+      if (user?.id) {
+        void recordCustomerActivity(
+          user.id,
+          mode === "callback" ? "callback_requested" : "appointment_requested",
+          mode,
+        ).catch(() => undefined);
+      }
+
+      toast.success(
+        mode === "callback"
+          ? "Callback request received"
+          : "Appointment request received",
+      );
+
+      if (data.emailWarnings?.length) {
+        console.warn(
+          "Some notification emails could not be sent:",
+          data.emailWarnings,
+        );
+      }
+    } catch (error) {
+      console.error("Customer care request failed:", error);
+
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to submit your request. Please try again.",
+      );
+    } finally {
+      setBusy(false);
     }
   };
-  const busy = callback.isPending || appointment.isPending;
+
   return (
     <div
       className={
@@ -223,54 +330,74 @@ budgetPerPerson: "",
                   onChange={(value) => update("phone", value)}
                   required
                 />
-                
-{isTourContext && (
-  <>
-    <div className="sm:col-span-2 rounded-xl border border-[#f0dfd0] bg-[#fff8f2] p-4">
-      <p className="text-[10px] font-bold uppercase tracking-[.13em] text-[#c94d1c]">
-        Enquiry for selected tour
-      </p>
-      <p className="mt-1 font-bold text-[#292722]">
-        {tour?.title}
-      </p>
-    </div>
 
-    <Field
-      label="Preferred travel start date"
-      type="date"
-      value={form.preferredTravelStartDate}
-      onChange={(value) =>
-        update("preferredTravelStartDate", value)
-      }
-    />
+                {isTourContext && (
+                  <>
+                    <div className="sm:col-span-2 rounded-xl border border-[#f0dfd0] bg-[#fff8f2] p-4">
+                      <p className="text-[10px] font-bold uppercase tracking-[.13em] text-[#c94d1c]">
+                        Enquiry for selected tour
+                      </p>
+                      <p className="mt-1 font-bold text-[#292722]">
+                        {tour?.title}
+                      </p>
+                    </div>
 
-    <Field
-      label="Preferred travel end date"
-      type="date"
-      value={form.preferredTravelEndDate}
-      onChange={(value) =>
-        update("preferredTravelEndDate", value)
-      }
-    />
+                    <Field
+                      label="Preferred travel start date"
+                      type="date"
+                      value={form.preferredTravelStartDate}
+                      onChange={(value) => {
+                        update("preferredTravelStartDate", value);
+                      }}
+                    />
 
-    <label className="sm:col-span-2">
-      <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[.13em] text-[#77736c]">
-        Budget per person (₹)
-      </span>
-      <input
-        className="field"
-        type="number"
-        min="0"
-        step="500"
-        placeholder="e.g. 25000"
-        value={form.budgetPerPerson}
-        onChange={(event) =>
-          update("budgetPerPerson", event.target.value)
-        }
-      />
-    </label>
-  </>
-)}
+                    <Field
+                      label="Preferred travel end date"
+                      type="date"
+                      value={form.preferredTravelEndDate}
+                      onChange={(value) => {
+                        update("preferredTravelEndDate", value);
+                      }}
+                      min={
+                        form.preferredTravelStartDate
+                          ? (() => {
+                              const date = new Date(
+                                `${form.preferredTravelStartDate}T00:00:00`,
+                              );
+                              date.setDate(date.getDate() + 1);
+                              return date.toISOString().split("T")[0];
+                            })()
+                          : undefined
+                      }
+                    />
+
+                    {travelDateError && (
+                      <p
+                        className="mt-1 text-sm font-medium text-red-600"
+                        role="alert"
+                      >
+                        {travelDateError}
+                      </p>
+                    )}
+
+                    <label className="sm:col-span-2">
+                      <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[.13em] text-[#77736c]">
+                        Budget per person (₹)
+                      </span>
+                      <input
+                        className="field"
+                        type="number"
+                        min="0"
+                        step="500"
+                        placeholder="e.g. 25000"
+                        value={form.budgetPerPerson}
+                        onChange={(event) =>
+                          update("budgetPerPerson", event.target.value)
+                        }
+                      />
+                    </label>
+                  </>
+                )}
 
                 {mode === "callback" ? (
                   <>
@@ -286,24 +413,26 @@ budgetPerPerson: "",
                       value={form.callbackTime}
                       onChange={(value) => update("callbackTime", value)}
                     />
-                    {!isTourContext && <label className="sm:col-span-2">
-                      <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[.13em] text-[#77736c]">
-                        Reason for the call
-                      </span>
-                      <select
-                        className="field"
-                        value={form.reason}
-                        onChange={(event) =>
-                          update("reason", event.target.value)
-                        }
-                      >
-                        <option>Discuss a new trip</option>
-                        <option>Change an existing booking</option>
-                        <option>Payment or quotation help</option>
-                        <option>Visa or document assistance</option>
-                        <option>General customer care</option>
-                      </select>
-                    </label>}
+                    {!isTourContext && (
+                      <label className="sm:col-span-2">
+                        <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[.13em] text-[#77736c]">
+                          Reason for the call
+                        </span>
+                        <select
+                          className="field"
+                          value={form.reason}
+                          onChange={(event) =>
+                            update("reason", event.target.value)
+                          }
+                        >
+                          <option>Discuss a new trip</option>
+                          <option>Change an existing booking</option>
+                          <option>Payment or quotation help</option>
+                          <option>Visa or document assistance</option>
+                          <option>General customer care</option>
+                        </select>
+                      </label>
+                    )}
                   </>
                 ) : (
                   <>
@@ -370,18 +499,24 @@ budgetPerPerson: "",
                   </>
                 )}
                 <button
+                  type="submit"
                   disabled={busy}
                   className="btn btn-primary sm:col-span-2"
                 >
                   {busy ? (
-                    <Loader2 size={16} className="animate-spin" />
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      Submitting...
+                    </>
                   ) : mode === "callback" ? (
                     <>
-                      <Phone size={15} /> Request my callback
+                      <Phone size={15} />
+                      Request my callback
                     </>
                   ) : (
                     <>
-                      <CalendarDays size={15} /> Request appointment
+                      <CalendarDays size={15} />
+                      Request appointment
                     </>
                   )}
                 </button>
@@ -401,25 +536,27 @@ function Field({
   value,
   onChange,
   type = "text",
-  required,
+  required = false,
+  min,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   type?: string;
   required?: boolean;
+  min?: string;
 }) {
   return (
-    <label>
-      <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[.13em] text-[#77736c]">
-        {label}
-      </span>
+    <label className="block space-y-2">
+      <span className="text-sm font-semibold text-[#45413b]">{label}</span>
+
       <input
-        className="field"
         type={type}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(e) => onChange(e.target.value)}
         required={required}
+        min={min}
+        className="w-full rounded-xl border border-[#e8e4dd] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#f26b35] focus:ring-2 focus:ring-[#f26b35]/10"
       />
     </label>
   );

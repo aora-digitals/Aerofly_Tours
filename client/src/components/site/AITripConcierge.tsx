@@ -55,7 +55,7 @@ export default function AITripConcierge() {
     {
       role: "assistant",
       content:
-        "Welcome to the AeroFly travel desk! Tell me your destination, budget, trip duration, or preferred travel style. I'll help you explore our published tours and identify the next step.",
+        "Welcome to the AeroFlyy travel desk! Tell me your destination, budget, trip duration, or preferred travel style. I'll help you explore our published tours and identify the next step.",
     },
   ]);
 
@@ -235,7 +235,7 @@ if (responseTours.length === 0) {
     content:
       selectedTours.length > 0 &&
       (!Array.isArray(data.tours) || data.tours.length === 0)
-        ? `${data.reply}\n\nHere are some published AeroFly tours to explore. These are catalogue matches, not confirmed availability.`
+        ? `${data.reply}\n\nHere are some published AeroFlyy tours to explore. These are catalogue matches, not confirmed availability.`
         : data.reply,
     tours: selectedTours,
   },
@@ -264,7 +264,7 @@ if (responseTours.length === 0) {
     {
       role: "assistant",
       content: selectedFallbackTours.length
-        ? "I couldn't get a response from the AI provider, so I've searched the published AeroFly catalogue instead. These are catalogue matches, not confirmed departures. Please contact our team to verify your dates and final price."
+        ? "I couldn't get a response from the AI provider, so I've searched the published AeroFlyy catalogue instead. These are catalogue matches, not confirmed departures. Please contact our team to verify your dates and final price."
         : "I couldn't retrieve any published tours right now. Please try again or browse our tour catalogue.",
       tours: selectedFallbackTours,
     },
@@ -330,7 +330,7 @@ if (responseTours.length === 0) {
                 <Bot size={17} />
               </div>
               <span className="eyebrow text-[#ffac88]">
-                AeroFly AI travel desk
+                AeroFlyy AI travel desk
               </span>
             </div>
 
@@ -455,7 +455,7 @@ if (responseTours.length === 0) {
                             <p className="mt-1 text-[11px] text-[#77736c]">
                               {tour.destination
                                 ? `${tour.destination.name}, ${tour.destination.country}`
-                                : "AeroFly tour"}
+                                : "AeroFlyy tour"}
                             </p>
                             <p className="mt-1 text-[11px] text-[#77736c]">
                               {tour.durationDays} days · {tour.durationNights}{" "}
@@ -480,7 +480,7 @@ if (responseTours.length === 0) {
               {busy && (
                 <div className="flex items-center gap-2 text-[11px] text-[#92928b]">
                   <Loader2 size={14} className="animate-spin text-[#f26b35]" />
-                  Checking the AeroFly catalogue…
+                  Checking the AeroFlyy catalogue…
                 </div>
               )}
             </div>
@@ -495,12 +495,12 @@ if (responseTours.length === 0) {
                 maxLength={1200}
                 onChange={(event) => setMessage(event.target.value)}
                 placeholder="Try: a quiet 4-day beach break"
-                aria-label="Message the AeroFly travel assistant"
+                aria-label="Message the AeroFlyy travel assistant"
                 disabled={busy}
               />
               <button
                 type="submit"
-                aria-label="Ask AeroFly AI"
+                aria-label="Ask AeroFlyy AI"
                 className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#20201e] text-white transition hover:bg-[#f26b35] disabled:opacity-40"
                 disabled={message.trim().length < 2 || busy}
               >

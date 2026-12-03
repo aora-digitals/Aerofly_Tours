@@ -208,20 +208,110 @@ export async function recordCustomerActivity(
   if (error) throw new Error(getErrorMessage(error, "Unable to record activity."));
 }
 
+
+async function sendCancellationNotification(
+  type: "callback" | "appointment",
+  requestId: number,
+) {
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      "customer-care-request",
+      {
+        body: {
+          action: "cancelled",
+          type,
+          requestId,
+        },
+      },
+    );
+
+    if (error) {
+      console.error("Cancellation notification failed:", error);
+
+      // Extract the actual response returned by the Edge Function.
+      const response = (error as { context?: Response }).context;
+
+      if (response) {
+        try {
+          const errorBody = await response.clone().text();
+
+          console.error(
+            "Cancellation Edge Function response:",
+            response.status,
+            errorBody,
+          );
+        } catch (readError) {
+          console.error("Could not read Edge Function response:", readError);
+        }
+      }
+
+      return;
+    }
+
+    console.log("Cancellation notification response:", data);
+
+    if (data?.emailWarnings?.length) {
+      console.warn(
+        "Cancellation email warnings:",
+        data.emailWarnings,
+      );
+    }
+  } catch (error) {
+    console.error("Cancellation notification failed:", error);
+  }
+}
+
+
 export async function cancelCustomerCallback(id: number) {
-  const { data, error } = await supabase.rpc("cancel_customer_callback", {
-    request_id: id,
-  });
-  if (error) throw new Error(getErrorMessage(error, "Unable to cancel the callback request."));
-  if (!data) throw new Error("This callback request can no longer be cancelled.");
+  const { data, error } = await supabase.rpc(
+    "cancel_customer_callback",
+    {
+      request_id: id,
+    },
+  );
+
+  if (error) {
+    throw new Error(
+      getErrorMessage(
+        error,
+        "Unable to cancel the callback request.",
+      ),
+    );
+  }
+
+  if (!data) {
+    throw new Error(
+      "This callback request can no longer be cancelled.",
+    );
+  }
+
+  await sendCancellationNotification("callback", id);
 }
 
 export async function cancelCustomerAppointment(id: number) {
-  const { data, error } = await supabase.rpc("cancel_customer_appointment", {
-    request_id: id,
-  });
-  if (error) throw new Error(getErrorMessage(error, "Unable to cancel the appointment."));
-  if (!data) throw new Error("This appointment can no longer be cancelled.");
+  const { data, error } = await supabase.rpc(
+    "cancel_customer_appointment",
+    {
+      request_id: id,
+    },
+  );
+
+  if (error) {
+    throw new Error(
+      getErrorMessage(
+        error,
+        "Unable to cancel the appointment.",
+      ),
+    );
+  }
+
+  if (!data) {
+    throw new Error(
+      "This appointment can no longer be cancelled.",
+    );
+  }
+
+  await sendCancellationNotification("appointment", id);
 }
 
 export async function uploadCustomerAvatar(userId: string, file: File) {

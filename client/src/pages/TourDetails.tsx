@@ -13,7 +13,7 @@ import {
   ChevronRight,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState ,useLayoutEffect} from "react";
 import { Link, useLocation } from "wouter";
 import Header from "@/components/site/Header";
 import Footer from "@/components/site/Footer";
@@ -36,8 +36,10 @@ import { rememberAnonymousTourView } from "@/lib/recommendations";
 import TravelMap, { MapPoint } from "@/components/site/TravelMap";
 
 export default function TourDetails() {
-  const slug = window.location.pathname.split("/").filter(Boolean).pop() ?? "";
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
+
+const slug =
+  location.split("/").filter(Boolean).pop() ?? "";
   
 const {
   data: tour,
@@ -69,6 +71,14 @@ const showNextImage = () => {
     (current + 1) % galleryImages.length
   );
 };
+
+useLayoutEffect(() => {
+  window.scrollTo({
+    top: 0,
+    left: 0,
+    behavior: "instant",
+  });
+}, [location]);
 
   useEffect(() => {
     if (!tour) return;

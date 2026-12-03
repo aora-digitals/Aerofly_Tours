@@ -64,6 +64,103 @@ const EMAIL_ROUTING: Record<string, EmailRouting> = {
     fromName: "AeroFlyy Tours Support",
     replyTo: "support@aeroflyytours.com",
   },
+
+  appointment_submitted_customer: {
+    from: "desk@aeroflyytours.com",
+    fromName: "AeroFlyy Tours Desk",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+  appointment_cancelled_customer: {
+    from: "notification@aeroflyytours.com",
+    fromName: "AeroFlyy Tours",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+  appointment_reminder_customer: {
+    from: "notification@aeroflyytours.com",
+    fromName: "AeroFlyy Tours",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+  appointment_missed_customer: {
+    from: "notification@aeroflyytours.com",
+    fromName: "AeroFlyy Tours",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+  appointment_submitted_staff: {
+    from: "notification@aeroflyytours.com",
+    fromName: "AeroFlyy Tours Notifications",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+  appointment_cancelled_staff: {
+    from: "notification@aeroflyytours.com",
+    fromName: "AeroFlyy Tours Notifications",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+  appointment_reminder_staff: {
+    from: "notification@aeroflyytours.com",
+    fromName: "AeroFlyy Tours Notifications",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+  appointment_missed_staff: {
+    from: "notification@aeroflyytours.com",
+    fromName: "AeroFlyy Tours Notifications",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+    // Callback requests
+  callback_submitted_customer: {
+    from: "desk@aeroflyytours.com",
+    fromName: "AeroFlyy Tours",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+  callback_cancelled_customer: {
+    from: "notification@aeroflyytours.com",
+    fromName: "AeroFlyy Tours",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+  callback_reminder_customer: {
+    from: "notification@aeroflyytours.com",
+    fromName: "AeroFlyy Tours",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+  callback_missed_customer: {
+    from: "notification@aeroflyytours.com",
+    fromName: "AeroFlyy Tours",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+  callback_submitted_staff: {
+    from: "notification@aeroflyytours.com",
+    fromName: "AeroFlyy Tours Notifications",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+  callback_cancelled_staff: {
+    from: "notification@aeroflyytours.com",
+    fromName: "AeroFlyy Tours Notifications",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+  callback_reminder_staff: {
+    from: "notification@aeroflyytours.com",
+    fromName: "AeroFlyy Tours Notifications",
+    replyTo: "desk@aeroflyytours.com",
+  },
+
+  callback_missed_staff: {
+    from: "notification@aeroflyytours.com",
+    fromName: "AeroFlyy Tours Notifications",
+    replyTo: "desk@aeroflyytours.com",
+  },
 };
 
 export function getEmailRouting(

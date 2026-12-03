@@ -4,10 +4,12 @@ import {
   Clock3,
   Eye,
   Loader2,
+  Phone,
   Save,
   Trash2,
   Upload,
   UserRound,
+  X,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
@@ -1097,34 +1099,131 @@ function EnquiriesSection({ userId }: { userId: string }) {
   );
 }
 
+function parseAppointmentPurpose(purpose: string | null) {
+  const lines = (purpose || "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const firstLine = lines[0] || "Appointment request";
+
+  const getValue = (label: string) => {
+    const line = lines.find((item) =>
+      item.toLowerCase().startsWith(`${label.toLowerCase()}:`)
+    );
+
+    return line ? line.substring(line.indexOf(":") + 1).trim() : "";
+  };
+
+  return {
+    title: firstLine,
+    tour: getValue("Tour"),
+    tourSlug: getValue("Tour URL slug"),
+    tourId: getValue("Tour ID"),
+    travelStart: getValue("Preferred travel start"),
+    travelEnd: getValue("Preferred travel end"),
+    budget: getValue("Budget per person"),
+  };
+}
+
+function parseCallbackReason(reason: string | null) {
+  const lines = (reason || "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const getValue = (label: string) => {
+    const line = lines.find((item) =>
+      item.toLowerCase().startsWith(`${label.toLowerCase()}:`)
+    );
+
+    return line ? line.substring(line.indexOf(":") + 1).trim() : "";
+  };
+
+  return {
+    title: lines[0] || "Callback request",
+    tour: getValue("Tour"),
+    tourSlug: getValue("Tour URL slug"),
+    tourId: getValue("Tour ID"),
+    travelStart: getValue("Preferred travel start"),
+    travelEnd: getValue("Preferred travel end"),
+    budget: getValue("Budget per person"),
+  };
+}
+
+const formatISTDateTime = (value: string | null | undefined) => {
+  if (!value) return "Not scheduled";
+
+  const hasTimezone = /(?:Z|[+-]\d{2}:\d{2})$/i.test(value);
+
+  const timestamp = new Date(
+    hasTimezone
+      ? value
+      : `${value.replace(" ", "T")}Z`,
+  );
+
+  if (Number.isNaN(timestamp.getTime())) {
+    return "Invalid date";
+  }
+
+  return timestamp.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+};
+
 function AppointmentsSection({ userId }: { userId: string }) {
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
   const load = useCallback(async () => {
     setLoading(true);
+
     const { data, error } = await supabase
       .from("appointments")
       .select("*")
       .eq("customer_auth_id", userId)
       .order("appointmentAt", { ascending: true });
+
     if (error) toast.error(error.message);
+
     setItems(data ?? []);
     setLoading(false);
   }, [userId]);
+
   useEffect(() => {
     void load();
   }, [load]);
-  const cancel = async (id: number) => {
-    try {
-      await cancelCustomerAppointment(id);
-      toast.success("Appointment cancelled.");
-      await load();
-    } catch (e) {
-      toast.error(
-        e instanceof Error ? e.message : "Unable to cancel appointment.",
-      );
-    }
-  };
+
+ const [cancellingId, setCancellingId] = useState<number | null>(null);
+
+const cancel = async (id: number) => {
+  if (cancellingId !== null) return;
+
+  try {
+    setCancellingId(id);
+
+    await cancelCustomerCallback(id);
+
+    toast.success("Callback request cancelled.");
+
+    await load();
+  } catch (e) {
+    toast.error(
+      e instanceof Error
+        ? e.message
+        : "Unable to cancel callback.",
+    );
+  } finally {
+    setCancellingId(null);
+  }
+};
+
   return (
     <PageShell
       eyebrow="Appointments"
@@ -1141,19 +1240,57 @@ function AppointmentsSection({ userId }: { userId: string }) {
           action="Contact AeroFly"
         />
       ) : (
-        <div className="space-y-3">
-          {items.map((item) => (
-            <RequestCard
-              key={item.id}
-              icon={CalendarDays}
-              title={item.purpose}
-              reference={item.reference}
-              status={item.status}
-              details={`${new Date(item.appointmentAt).toLocaleString()} · ${item.mode} · ${item.durationMinutes} min`}
-              cancelable={["requested", "confirmed"].includes(item.status)}
-              onCancel={() => void cancel(item.id)}
-            />
-          ))}
+        <div className="grid grid-cols-1 gap-4">
+          {items.map((item) => {
+            const parsed = parseAppointmentPurpose(item.purpose);
+
+            return (
+              <RequestCard
+                key={item.id}
+                icon={CalendarDays}
+                title={parsed.title}
+                reference={item.reference}
+                status={item.status}
+                details={[
+                  ...(parsed.tour
+                    ? [{ label: "Selected Tour", value: parsed.tour }]
+                    : []),
+                  ...(parsed.tourId
+                    ? [{ label: "Tour ID", value: parsed.tourId }]
+                    : []),
+                  ...(parsed.travelStart
+                    ? [{ label: "Travel Start", value: parsed.travelStart }]
+                    : []),
+                  ...(parsed.travelEnd
+                    ? [{ label: "Travel End", value: parsed.travelEnd }]
+                    : []),
+                  ...(parsed.budget
+                    ? [{ label: "Budget per Person", value: parsed.budget }]
+                    : []),
+                  {
+  label: "Appointment Date & Time",
+  value: formatISTDateTime(item.appointmentAt),
+},
+                 
+                  {
+                    label: "Meeting Mode",
+                    value: item.mode || "Not specified",
+                  },
+                  {
+                    label: "Duration",
+                    value: item.durationMinutes
+                      ? `${item.durationMinutes} minutes`
+                      : "Not specified",
+                  },
+                ]}
+                cancelable={["requested", "confirmed"].includes(
+                  String(item.status).toLowerCase(),
+                )}
+                onCancel={() => void cancel(item.id)}
+                isCancelling={cancellingId === item.id}
+              />
+            );
+          })}
         </div>
       )}
     </PageShell>
@@ -1163,36 +1300,57 @@ function AppointmentsSection({ userId }: { userId: string }) {
 function CallbacksSection({ userId }: { userId: string }) {
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
   const load = useCallback(async () => {
     setLoading(true);
+
     const { data, error } = await supabase
       .from("callback_requests")
       .select("*")
       .eq("customer_auth_id", userId)
       .order("createdAt", { ascending: false });
-    if (error) toast.error(error.message);
+
+    if (error) {
+      toast.error(error.message);
+    }
+
     setItems(data ?? []);
     setLoading(false);
   }, [userId]);
+
   useEffect(() => {
     void load();
   }, [load]);
-  const cancel = async (id: number) => {
-    try {
-      await cancelCustomerCallback(id);
-      toast.success("Callback request cancelled.");
-      await load();
-    } catch (e) {
-      toast.error(
-        e instanceof Error ? e.message : "Unable to cancel callback.",
-      );
-    }
-  };
+
+ const [cancellingId, setCancellingId] = useState<number | null>(null);
+
+const cancel = async (id: number) => {
+  if (cancellingId !== null) return;
+
+  try {
+    setCancellingId(id);
+
+    await cancelCustomerCallback(id);
+
+    toast.success("Callback request cancelled.");
+
+    await load();
+  } catch (e) {
+    toast.error(
+      e instanceof Error
+        ? e.message
+        : "Unable to cancel callback.",
+    );
+  } finally {
+    setCancellingId(null);
+  }
+};
+
   return (
     <PageShell
       eyebrow="Callbacks"
       title="Your callback requests"
-      description="Track and cancel callback requests while they are still eligible for cancellation."
+      description="Review your callback requests and preferred contact times."
     >
       {loading ? (
         <AccountLoading />
@@ -1204,23 +1362,83 @@ function CallbacksSection({ userId }: { userId: string }) {
           action="Request help"
         />
       ) : (
-        <div className="space-y-3">
-          {items.map((item) => (
-            <RequestCard
-              key={item.id}
-              icon={Clock3}
-              title={item.reason}
-              reference={item.reference}
-              status={item.status}
-              details={
-                item.preferredAt
-                  ? new Date(item.preferredAt).toLocaleString()
-                  : "Time to be confirmed"
-              }
-              cancelable={["requested", "scheduled"].includes(item.status)}
-              onCancel={() => void cancel(item.id)}
-            />
-          ))}
+        <div className="grid grid-cols-1 gap-4">
+          {items.map((item) => {
+            const parsed = parseCallbackReason(item.reason);
+
+            return (
+              <RequestCard
+                key={item.id}
+                icon={Phone}
+                title={parsed.title}
+                reference={item.reference}
+                status={item.status}
+                details={[
+                  ...(parsed.tour
+                    ? [
+                        {
+                          label: "Selected Tour",
+                          value: parsed.tour,
+                        },
+                      ]
+                    : []),
+                  ...(parsed.tourId
+                    ? [
+                        {
+                          label: "Tour ID",
+                          value: parsed.tourId,
+                        },
+                      ]
+                    : []),
+                  ...(parsed.travelStart
+                    ? [
+                        {
+                          label: "Travel Start",
+                          value: parsed.travelStart,
+                        },
+                      ]
+                    : []),
+                  ...(parsed.travelEnd
+                    ? [
+                        {
+                          label: "Travel End",
+                          value: parsed.travelEnd,
+                        },
+                      ]
+                    : []),
+                  ...(parsed.budget
+                    ? [
+                        {
+                          label: "Budget Per Person",
+                          value: parsed.budget,
+                        },
+                      ]
+                    : []),
+                  {
+                    label: "Preferred Callback Date & Time",
+                    value: formatISTDateTime(item.preferredAt),
+                  },
+                  {
+                    label: "Contact Name",
+                    value: item.name || "Not provided",
+                  },
+                  {
+                    label: "Email Address",
+                    value: item.email || "Not provided",
+                  },
+                  {
+                    label: "Phone Number",
+                    value: item.phone || "Not provided",
+                  },
+                ]}
+                cancelable={["requested", "scheduled"].includes(
+                  String(item.status).toLowerCase(),
+                )}
+                onCancel={() => void cancel(item.id)}
+                isCancelling={cancellingId === item.id}
+              />
+            );
+          })}
         </div>
       )}
     </PageShell>
@@ -1235,33 +1453,107 @@ function RequestCard({
   details,
   cancelable,
   onCancel,
+  isCancelling,
 }: any) {
   return (
-    <article className="rounded-2xl border border-[#e8e4dd] bg-[#fffdf9] p-5">
-      <div className="flex items-start gap-4">
-        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#fff0e8] text-[#f26b35]">
-          <Icon size={17} />
+    <article className="w-full min-w-0 rounded-2xl border border-[#e8e4dd] bg-[#fffdf9] p-5 shadow-sm">
+
+      {/* Header */}
+      <div className="flex items-start gap-3">
+        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#fff0e8] text-[#f26b35]">
+          <Icon size={20} />
         </div>
+
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap justify-between gap-3">
-            <div>
-              <div className="font-extrabold">{title}</div>
-              <div className="mt-1 text-xs text-[#77736c]">{reference}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base font-extrabold leading-6 text-[#292722]">
+              {title}
+            </h3>
+
+            <div className="shrink-0">
+              <Status value={status} />
             </div>
-            <Status value={status} />
           </div>
-          <div className="mt-4 text-xs text-[#6f6c66]">{details}</div>
-          {cancelable && (
-            <button
-              type="button"
-              onClick={onCancel}
-              className="mt-4 text-[11px] font-bold text-[#b14a34]"
-            >
-              Cancel request
-            </button>
-          )}
+
+          <p className="mt-1 break-all text-xs text-[#888178]">
+            Reference: {reference}
+          </p>
         </div>
       </div>
+
+      {/* Request Information */}
+      {details && (
+        <div className="mt-5 border-t border-[#eee9e1] pt-4">
+          <h4 className="mb-3 text-[10px] font-bold uppercase tracking-wider text-[#999187]">
+            Request Details
+          </h4>
+
+          {Array.isArray(details) ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {details.map((item: any, index: number) => (
+                <div
+                  key={index}
+                  className="min-w-0 rounded-xl bg-[#faf7f2] p-3"
+                >
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#999187]">
+                    {item.label}
+                  </p>
+                  <p className="mt-1 break-words text-sm font-semibold leading-5 text-[#45413b]">
+                    {item.value || "Not provided"}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="whitespace-pre-line break-words text-sm leading-6 text-[#625f58]">
+              {details}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Action */}
+      {cancelable && (
+  <div className="mt-4 flex justify-end border-t border-[#eee9e1] pt-4">
+    <button
+      type="button"
+      onClick={onCancel}
+      disabled={isCancelling}
+      className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#e7b8aa] bg-white px-4 py-2.5 text-xs font-semibold text-[#b14a34] shadow-sm transition-all duration-200 hover:border-[#b14a34] hover:bg-[#fff4ef] hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#b14a34]/30 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none"
+    >
+      {isCancelling ? (
+        <>
+          <svg
+            className="h-4 w-4 animate-spin"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <circle
+              className="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              strokeWidth="4"
+            />
+            <path
+              className="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+            />
+          </svg>
+          Cancelling...
+        </>
+      ) : (
+        <>
+          <X className="h-3.5 w-3.5" />
+          Cancel request
+        </>
+      )}
+    </button>
+  </div>
+)}
     </article>
   );
 }

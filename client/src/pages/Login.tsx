@@ -270,10 +270,13 @@ useEffect(() => {
       const requestedCustomerPath = requestedNextPath === "/dashboard" ||
         Boolean(requestedNextPath?.startsWith("/dashboard/"));
       const destination = isSafeInternalPath(requestedNextPath) &&
-        !(isOrganizationMember && requestedCustomerPath)
-          ? requestedNextPath
-          : defaultLandingPath(user);
-      setLocation(destination);
+  !(isOrganizationMember && requestedCustomerPath)
+    ? requestedNextPath
+    : isOrganizationMember
+      ? defaultLandingPath(user)
+      : "/";
+
+setLocation(destination);
     }
   }, [
     loading,
@@ -864,7 +867,7 @@ const description =
         Need workspace access? Contact your AeroFlyy Tours administrator.
       </p>
     ) : mode === "signin" ? (
-      <p className="text-[11px] text-[#908b83]">
+      <p className="text-[15px] text-[#908b83]">
         New to AeroFlyy Tours?{" "}
         <button
           type="button"
@@ -878,7 +881,7 @@ const description =
         </button>
       </p>
     ) : mode === "signup" ? (
-      <p className="text-[11px] text-[#908b83]">
+      <p className="text-[15px] text-[#908b83]">
         Already have an account?{" "}
         <button
           type="button"

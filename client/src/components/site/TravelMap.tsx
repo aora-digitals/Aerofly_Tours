@@ -458,17 +458,6 @@ export default function TravelMap({
   allFilteredPoints[0] ??
   null;
 
-  useEffect(() => {
-  if (!selected) return;
-
-  const row = selectedRowRefs.current.get(selected.id);
-
-  row?.scrollIntoView({
-    block: "nearest",
-    behavior: "smooth",
-  });
-}, [selected?.id]);
-
   const selectedValidPoint =
     selected && isValidMapPoint(selected) ? selected : null;
 
@@ -499,19 +488,6 @@ export default function TravelMap({
   setStreetViewOpen(false);
 }, [activeStopId, visiblePoints]);
 
-
-const locationListRef = useRef<HTMLDivElement>(null);
-const selectedRowRefs = useRef(
-  new Map<string | number, HTMLButtonElement>(),
-);
-
-useEffect(() => {
-  if (!selected) return;
-
-  selectedRowRefs.current
-    .get(selected.id)
-    ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-}, [selected?.id]);
 
   useEffect(() => {
     // A previous route must not remain displayed after filters change.
@@ -954,13 +930,6 @@ useEffect(() => {
 
         return (
           <button
-          ref={(element) => {
-    if (element) {
-      selectedRowRefs.current.set(point.id, element);
-    } else {
-      selectedRowRefs.current.delete(point.id);
-    }
-  }}
             key={String(point.id)}
             type="button"
             onClick={() => selectPoint(point)}
