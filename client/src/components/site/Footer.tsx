@@ -76,7 +76,7 @@ export default function Footer() {
             <div className="flex gap-3">
               <Phone size={16} className="mt-0.5 shrink-0 text-[#f26b35]" />
               <span>
-                +91 99707 55684
+                +91 7219656745 | +91 7620296745
               </span>
             </div>
             <div className="flex gap-3">

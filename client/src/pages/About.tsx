@@ -317,10 +317,10 @@ const [mapLoaded, setMapLoaded] = useState(false);
               </p>
               <div className="mt-8 space-y-4 text-[13px]">
                 <a
-                  href="tel:+919970755684"
+                  href="tel:+91 7219656745 | +91 7620296745"
                   className="flex items-center gap-3 hover:underline"
                 >
-                  <Phone size={16} /> +91 99707 55684{" "}
+                  <Phone size={16} /> +91 7219656745 | +91 7620296745{" "}
                 </a>
                 <a
                   href="mailto:support@aeroflyytours.com"

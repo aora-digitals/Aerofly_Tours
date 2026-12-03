@@ -50,7 +50,7 @@ export default function Contact() {
                 <ContactItem
                   icon={Phone}
                   label="Phone"
-                  value="+91 99707 55684"
+                  value="+91 7219656745 | +91 7620296745"
                 />
                 <ContactItem
                   icon={Mail}
