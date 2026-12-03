@@ -65,8 +65,17 @@ export default function FloatingTravelConcierge() {
 
   const inputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const AeroFlyy_WHATSAPP_NUMBER = "919970755684";
-  const AeroFlyy_EMAIL = "aeroflyytours@gmail.com";
+  const AeroFlyy_WHATSAPP_NUMBERS = [
+  {
+    label: "7219656745",
+    number: "917219656745",
+  },
+  {
+    label: "7620296745",
+    number: "917620296745",
+  },
+];
+  const AeroFlyy_EMAIL = "support@aeroflyytours.com";
 
   useEffect(() => {
     if (isOpen) {
@@ -479,19 +488,22 @@ onMouseLeave={() => setContactMenuOpen(false)}
 >
 
     {/* WhatsApp */}
-    <a
-  href={`https://wa.me/${AeroFlyy_WHATSAPP_NUMBER}?text=${encodeURIComponent(
-    "Hello AeroFly Tours! I would like help planning my trip."
-  )}`}
-  target="_blank"
-  rel="noopener noreferrer"
-  onClick={() => setContactMenuOpen(false)}
-  className="flex w-48 items-center gap-3 rounded-full bg-white px-4 py-3 text-sm font-semibold text-[#242422] shadow-lg transition hover:bg-[#e8f7ed]"
->
-  <MessageCircle size={20} className="text-[#168344]" />
-  <span>WhatsApp</span>
-  <ArrowRight size={15} className="ml-auto text-[#168344]" />
-</a>
+   {AeroFlyy_WHATSAPP_NUMBERS.map((contact) => (
+  <a
+    key={contact.number}
+    href={`https://wa.me/${contact.number}?text=${encodeURIComponent(
+      "Hello AeroFlyy Tours! I would like help planning my trip."
+    )}`}
+    target="_blank"
+    rel="noopener noreferrer"
+    onClick={() => setContactMenuOpen(false)}
+    className="flex w-48 items-center gap-3 rounded-full bg-white px-4 py-3 text-sm font-semibold text-[#242422] shadow-lg transition hover:bg-[#e8f7ed]"
+  >
+    <MessageCircle size={20} className="text-[#168344]" />
+    <span>{contact.label}</span>
+    <ArrowRight size={15} className="ml-auto text-[#168344]" />
+  </a>
+))}
 
     {/* Email */}
   
@@ -499,9 +511,9 @@ onMouseLeave={() => setContactMenuOpen(false)}
   href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
     AeroFlyy_EMAIL
   )}&su=${encodeURIComponent(
-    "Travel enquiry - AeroFly Tours"
+    "Travel enquiry - AeroFlyy Tours"
   )}&body=${encodeURIComponent(
-    "Hello AeroFly Tours,\n\nI would like assistance with planning a trip.\n\nThank you."
+    "Hello AeroFlyy Tours,\n\nI would like assistance with planning a trip.\n\nThank you."
   )}`}
   target="_blank"
   rel="noopener noreferrer"

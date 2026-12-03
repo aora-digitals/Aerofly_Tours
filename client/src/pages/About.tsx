@@ -316,12 +316,16 @@ const [mapLoaded, setMapLoaded] = useState(false);
                 plan? Our travel desk is here to pick it up.
               </p>
               <div className="mt-8 space-y-4 text-[13px]">
-                <a
-                  href="tel:+91 7219656745 | +91 7620296745"
-                  className="flex items-center gap-3 hover:underline"
-                >
-                  <Phone size={16} /> +91 7219656745 | +91 7620296745{" "}
-                </a>
+                <div className="flex items-center gap-3">
+  <Phone size={16} />
+  <a href="tel:+917219656745" className="hover:underline">
+    +91 7219656745
+  </a>
+  <span>|</span>
+  <a href="tel:+917620296745" className="hover:underline">
+    +91 7620296745
+  </a>
+</div>
                 <a
                   href="mailto:support@aeroflyytours.com"
                   className="flex items-center gap-3 hover:underline"
