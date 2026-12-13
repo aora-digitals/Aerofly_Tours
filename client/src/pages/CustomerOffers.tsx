@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState,useRef } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -16,6 +16,9 @@ import Footer from "@/components/site/Footer";
 import { trpc } from "@/lib/trpc";
 import { useMutation } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
+
+const razorpayFallbackUrl =
+  "https://razorpay.me/@aeroflyytours";
 
 const money = (value: unknown, currency = "INR") =>
   new Intl.NumberFormat("en-IN", {
@@ -323,6 +326,8 @@ config: {
     );
   },
 });
+
+const fallbackTabRef = useRef<Window | null>(null);
 
 
   const offers = useMemo(() => {
@@ -807,27 +812,84 @@ const couponDiscount = Number(details.couponDiscount ?? 0);
   </div>
 )}
 
-                     <button
+                    <button
   type="button"
   disabled={checkout.isPending || applyCoupon.isPending}
-  onClick={() => {
+  onClick={async () => {
     const quotationId = Number(offer.id);
 
-    let idempotencyKey = checkoutKeys[quotationId];
+    // Open the fallback tab immediately while still inside the click event.
+    const fallbackTab = window.open("about:blank", "_blank");
 
-    if (!idempotencyKey) {
-      idempotencyKey = crypto.randomUUID();
+    fallbackTabRef.current = fallbackTab;
 
-      setCheckoutKeys((current) => ({
-        ...current,
-        [quotationId]: idempotencyKey,
-      }));
+    // Keep the tab available while the payment request is processing.
+    if (fallbackTab) {
+      fallbackTab.document.title = "Preparing payment...";
+      fallbackTab.document.body.innerHTML = `
+        <div style="
+          font-family: Arial, sans-serif;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 80vh;
+          color: #444;
+          text-align: center;
+        ">
+          <div>
+            <h2>Preparing your secure payment...</h2>
+            <p>Please wait.</p>
+          </div>
+        </div>
+      `;
     }
 
-    checkout.mutate({
-      quotationId,
-      idempotencyKey,
-    });
+    try {
+      let idempotencyKey = checkoutKeys[quotationId];
+
+      if (!idempotencyKey) {
+        idempotencyKey = crypto.randomUUID();
+
+        setCheckoutKeys((current) => ({
+          ...current,
+          [quotationId]: idempotencyKey,
+        }));
+      }
+
+      // Attempt the normal payment gateway.
+      await checkout.mutateAsync({
+        quotationId,
+        idempotencyKey,
+      });
+
+      // Normal checkout succeeded.
+      // Close the unused fallback tab.
+      if (fallbackTab && !fallbackTab.closed) {
+        fallbackTab.close();
+      }
+
+      fallbackTabRef.current = null;
+    } catch (error) {
+      console.error("[Payment Checkout Failed]", error);
+
+      // Gateway/payment creation failed.
+      // Redirect the already-opened tab to Razorpay.
+      if (fallbackTab && !fallbackTab.closed) {
+        fallbackTab.location.replace(razorpayFallbackUrl);
+      } else {
+        // Popup was blocked or the tab was closed.
+        // A new popup may be blocked after an asynchronous request.
+        console.error(
+          "Fallback tab unavailable. Browser may have blocked the popup."
+        );
+
+        alert(
+          "Online checkout could not be opened. Please allow pop-ups and try again."
+        );
+      }
+
+      fallbackTabRef.current = null;
+    }
   }}
   className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-orange-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-orange-800 disabled:cursor-not-allowed disabled:opacity-50"
 >

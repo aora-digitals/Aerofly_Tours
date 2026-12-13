@@ -122,6 +122,59 @@ export default function CustomerDashboard() {
     refetchOnWindowFocus: true,
   });
 
+  const directBookings = data.bookings ?? [];
+const staffOffers = offersQuery.data ?? [];
+
+// Avoid showing an accepted staff offer twice when its booking
+// already exists in the direct/customer bookings collection.
+const existingBookingIds = new Set(
+  directBookings.map((booking: any) => Number(booking.id))
+);
+
+const combinedBookings = [
+  ...directBookings.map((booking: any) => ({
+    ...booking,
+    recordType: "direct" as const,
+    displayStatus: booking.bookingStatus,
+    displayTitle: booking.destination || "AeroFlyy journey",
+    displayDate: booking.travelDates || "Dates to be confirmed",
+    displayAmount: booking.total ?? booking.amount ?? null,
+  })),
+
+  ...staffOffers
+    .filter(
+      (offer: any) =>
+        !offer.bookingId ||
+        !existingBookingIds.has(Number(offer.bookingId))
+    )
+    .map((offer: any) => {
+      const details = offer.booking_details as {
+        tourTitle?: string;
+        departureDate?: string;
+        returnDate?: string;
+      } | null;
+
+      return {
+        ...offer,
+        recordType: "staff_offer" as const,
+        displayStatus: offer.customer_response,
+        displayTitle:
+          details?.tourTitle || offer.destination || "Travel offer",
+        displayDate:
+          details?.departureDate
+            ? `${details.departureDate}${
+                details.returnDate ? ` – ${details.returnDate}` : ""
+              }`
+            : offer.travelDates || "Dates to be confirmed",
+        displayAmount: offer.total,
+      };
+    }),
+].sort(
+  (a: any, b: any) =>
+    new Date(b.createdAt || b.created_at || 0).getTime() -
+    new Date(a.createdAt || a.created_at || 0).getTime()
+);
+
   const pendingOffers = (offersQuery.data ?? []).filter(
     (offer) =>
       ["awaiting_response", "changes_requested"].includes(
@@ -195,96 +248,97 @@ export default function CustomerDashboard() {
               />
             </div>
 
-            <section className="rounded-2xl border border-[#e8e4dd] bg-[#fffdf9] p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-extrabold">Awaiting Booking offers</h2>
-                  <p className="mt-1 text-sm text-[#6f6c66]">
-                    Review proposals from your AeroFly travel consultant.
-                  </p>
-                </div>
+          <section className="rounded-2xl border border-[#e8e4dd] bg-[#fffdf9] p-5">
+  <div className="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 className="text-lg font-extrabold">Your bookings & offers</h2>
+      <p className="mt-1 text-sm text-[#6f6c66]">
+        View bookings made directly and proposals issued by your AeroFlyy travel consultant.
+      </p>
+    </div>
 
-                <Link
-                  href="/dashboard/offers"
-                  className="text-sm font-bold text-orange-700 hover:text-orange-800"
-                >
-                  View all offers
-                </Link>
-              </div>
+    <Link
+      href="/dashboard/offers"
+      className="text-sm font-bold text-orange-700 hover:text-orange-800"
+    >
+      View all
+    </Link>
+  </div>
 
-              {offersQuery.isLoading ? (
-                <p className="mt-4 text-sm text-neutral-600">
-                  Loading your offers…
-                </p>
-              ) : offersQuery.isError ? (
-                <button
-                  type="button"
-                  onClick={() => void offersQuery.refetch()}
-                  className="mt-4 text-sm font-semibold text-red-700 underline"
-                >
-                  Unable to load offers. Retry.
-                </button>
-              ) : pendingOffers.length === 0 ? (
-                <p className="mt-4 text-sm text-neutral-600">
-                  You have no offers awaiting a response.
-                </p>
-              ) : (
-                <div className="mt-4 space-y-3">
-                  {pendingOffers.slice(0, 3).map((offer) => {
-                    const details = offer.booking_details as {
-                      tourTitle?: string;
-                      departureDate?: string;
-                      returnDate?: string;
-                    } | null;
+  {offersQuery.isLoading ? (
+    <p className="mt-4 text-sm text-neutral-600">
+      Loading your bookings…
+    </p>
+  ) : offersQuery.isError ? (
+    <button
+      type="button"
+      onClick={() => void offersQuery.refetch()}
+      className="mt-4 text-sm font-semibold text-red-700 underline"
+    >
+      Unable to load bookings. Retry.
+    </button>
+  ) : combinedBookings.length === 0 ? (
+    <p className="mt-4 text-sm text-neutral-600">
+      You don't have any bookings or offers yet.
+    </p>
+  ) : (
+    <div className="mt-4 space-y-3">
+      {combinedBookings.slice(0, 5).map((item: any) => (
+        <div
+          key={`${item.recordType}-${item.id}`}
+          className="rounded-xl border border-neutral-200 bg-white p-4"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="font-bold">{item.displayTitle}</p>
 
-                    return (
-                      <div
-                        key={offer.id}
-                        className="rounded-xl border border-neutral-200 bg-white p-4"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <p className="font-bold">
-                              {details?.tourTitle ||
-                                offer.destination ||
-                                "Travel offer"}
-                            </p>
-                            <p className="mt-1 text-xs text-neutral-500">
-                              Reference: {offer.reference}
-                            </p>
-                            {details?.departureDate && (
-                              <p className="mt-1 text-sm text-neutral-600">
-                                Departure: {details.departureDate}
-                                {details.returnDate
-                                  ? ` – ${details.returnDate}`
-                                  : ""}
-                              </p>
-                            )}
-                          </div>
+              <p className="mt-1 text-xs text-neutral-500">
+                Reference: {item.reference || `#${item.id}`}
+              </p>
 
-                          <p className="font-extrabold">
-                            ₹{Number(offer.total).toLocaleString("en-IN")}
-                          </p>
-                        </div>
+              <p className="mt-1 text-sm text-neutral-600">
+                {item.displayDate}
+              </p>
 
-                        <p className="mt-2 text-sm font-semibold text-amber-700">
-                          {offer.customer_response === "changes_requested"
-                            ? "Changes requested"
-                            : "Awaiting your response"}
-                        </p>
+              <p className="mt-2 text-xs font-semibold text-neutral-500">
+                {item.recordType === "direct"
+                  ? "Direct booking"
+                  : "Issued by AeroFlyy"}
+              </p>
+            </div>
 
-                        <Link
-                          href="/dashboard/offers"
-                          className="mt-3 inline-flex rounded-full bg-orange-700 px-4 py-2 text-sm font-bold text-white hover:bg-orange-800"
-                        >
-                          Review offer
-                        </Link>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
+            {item.displayAmount != null && (
+              <p className="font-extrabold">
+                ₹{Number(item.displayAmount).toLocaleString("en-IN")}
+              </p>
+            )}
+          </div>
+
+          <p className="mt-2 text-sm font-semibold text-amber-700">
+            {item.recordType === "direct"
+              ? item.displayStatus || "Booking received"
+              : item.displayStatus === "changes_requested"
+                ? "Changes requested"
+                : item.displayStatus === "awaiting_response"
+                  ? "Awaiting your response"
+                  : item.displayStatus || "Offer status unavailable"}
+          </p>
+
+          <Link
+            href={
+              item.recordType === "direct"
+                ? "/dashboard/bookings"
+                : "/dashboard/offers"
+            }
+            className="mt-3 inline-flex rounded-full bg-orange-700 px-4 py-2 text-sm font-bold text-white hover:bg-orange-800"
+          >
+            Review
+          </Link>
+        </div>
+      ))}
+    </div>
+  )}
+</section>
 
             <section className="grid gap-3 sm:grid-cols-2">
               <Link
@@ -333,45 +387,81 @@ export default function CustomerDashboard() {
 
             <div className="grid gap-6 xl:grid-cols-[1.25fr_.75fr]">
               <section className="rounded-2xl border border-[#e8e4dd] bg-[#fffdf9] p-6 sm:p-7">
-                <SectionHeading
-                  eyebrow="Upcoming travel"
-                  title="Your next journeys"
-                  href="/dashboard/bookings"
-                />
-                {upcomingBookings.length === 0 ? (
-                  <Empty
-                    title="No upcoming bookings"
-                    copy="Your confirmed journeys will appear here. Booking checkout remains part of the next platform phase."
-                    href="/tours"
-                    action="Explore tours"
-                  />
-                ) : (
-                  <div className="mt-5 space-y-3">
-                    {upcomingBookings.map((booking: any) => (
-                      <div
-                        key={booking.id}
-                        className="rounded-xl border border-[#eee9e1] p-4"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div>
-                            <div className="font-extrabold">
-                              {booking.destination || "AeroFly journey"}
-                            </div>
-                            <div className="mt-1 text-xs text-[#77736c]">
-                              {booking.reference} ·{" "}
-                              {booking.travelDates || "Dates to be confirmed"}
-                            </div>
-                          </div>
-                          <Status value={booking.bookingStatus} />
-                          <Link href="/dashboard/offers" className="text-[11px] font-bold text-[#c94d1c]">
-          Check <ArrowRight size={12} className="inline" />
-        </Link>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
+  <SectionHeading
+    eyebrow="Travel overview"
+    title="Your next journeys"
+    href="/dashboard/bookings"
+  />
+
+  {combinedBookings.length === 0 ? (
+    <Empty
+      title="No upcoming bookings"
+      copy="Your direct bookings and proposals from our travel consultants will appear here."
+      href="/tours"
+      action="Explore tours"
+    />
+  ) : (
+    <div className="mt-5 space-y-3">
+      {combinedBookings
+        .filter((item: any) => {
+          if (item.recordType === "direct") {
+            return !["cancelled", "completed"].includes(
+              String(item.bookingStatus || "").toLowerCase()
+            );
+          }
+
+          return ![
+            "rejected",
+            "cancelled",
+          ].includes(String(item.customer_response || "").toLowerCase());
+        })
+        .slice(0, 5)
+        .map((item: any) => (
+          <div
+            key={`journey-${item.recordType}-${item.id}`}
+            className="rounded-xl border border-[#eee9e1] p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="font-extrabold">
+                  {item.displayTitle}
+                </div>
+
+                <div className="mt-1 text-xs text-[#77736c]">
+                  {item.reference || `#${item.id}`} · {item.displayDate}
+                </div>
+
+                <div className="mt-1 text-xs font-semibold text-neutral-500">
+                  {item.recordType === "direct"
+                    ? "Direct booking"
+                    : "Staff-issued proposal"}
+                </div>
+              </div>
+
+              <Status
+                value={
+                  item.recordType === "direct"
+                    ? item.bookingStatus
+                    : item.customer_response
+                }
+              />
+
+              <Link
+                href={
+                  item.recordType === "direct"
+                    ? "/dashboard/bookings"
+                    : "/dashboard/offers"
+                }
+                className="text-[11px] font-bold text-[#c94d1c]"
+              >
+                Check <ArrowRight size={12} className="inline" />
+              </Link>
+            </div>
+          </div>
+        ))}
+    </div>
+  )}
+</section>
 
               <section className="rounded-2xl border border-[#e8e4dd] bg-[#20201e] p-6 text-white sm:p-7">
                 <div className="eyebrow text-[#ffac88]">

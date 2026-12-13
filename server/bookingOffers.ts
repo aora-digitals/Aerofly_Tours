@@ -238,25 +238,31 @@ if (hasCustomer && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
     throw new Error("The proposal expiry must be in the future.");
   }
 
-  const { data, error } = await db.rpc("staff_issue_booking_offer", {
-    p_enquiry_id: input.enquiryId,
-    p_customer_auth_id: input.customerAuthId ?? null,
-    p_departure_id: input.departureId,
-    p_adults: input.adults,
-    p_children: input.children ?? 0,
-    p_infants: input.infants ?? 0,
-    p_single_rooms: input.singleRooms ?? 0,
-    p_discount: input.discount ?? 0,
-    p_additional_fees: input.additionalFees ?? 0,
-    p_tax_rate: input.taxRate ?? 0,
-    p_expiry: input.validUntil,
-    p_inclusions: input.inclusions ?? [],
-    p_exclusions: input.exclusions ?? [],
-    p_special_conditions: input.specialConditions ?? null,
-    p_payment_terms: input.paymentTerms ?? null,
-    p_cancellation_terms: input.cancellationTerms ?? null,
-    p_customer_notes: input.customerNotes ?? null,
-  });
+  
+const rpcArgs = {
+  p_enquiry_id: input.enquiryId ?? null,
+  p_departure_id: input.departureId,
+  p_adults: input.adults,
+  p_children: input.children ?? 0,
+  p_infants: input.infants ?? 0,
+  p_single_rooms: input.singleRooms ?? 0,
+  p_discount: input.discount ?? 0,
+  p_additional_fees: input.additionalFees ?? 0,
+  p_tax_rate: input.taxRate ?? 0,
+  p_expiry: input.validUntil,
+  p_inclusions: input.inclusions ?? [],
+  p_exclusions: input.exclusions ?? [],
+  p_special_conditions: input.specialConditions ?? null,
+  p_payment_terms: input.paymentTerms ?? null,
+  p_cancellation_terms: input.cancellationTerms ?? null,
+  p_customer_notes: input.customerNotes ?? null,
+};
+
+const { data, error } = await db.rpc(
+  "staff_issue_booking_offer",
+  rpcArgs
+);
+
 
   if (error) {
     throw new Error(error.message || "Unable to issue the booking proposal.");
