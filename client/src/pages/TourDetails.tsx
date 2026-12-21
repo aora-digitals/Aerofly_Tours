@@ -59,6 +59,7 @@ const [directBookingOpen, setDirectBookingOpen] = useState(false);
 
 const [galleryOpen, setGalleryOpen] = useState(false);
 const [activeImageIndex, setActiveImageIndex] = useState(0);
+const [priceBreakdownOpen, setPriceBreakdownOpen] = useState(false);
 
 const showPreviousImage = () => {
   setActiveImageIndex((current) =>
@@ -365,16 +366,180 @@ const tourMapPoints =
     : destinationMapPoints;
 
 
-   const convertedPrice = convert(Number(tour.priceFrom));
+  const basePrice = Number(tour.priceFrom) || 0;
+
+const getValidRate = (rate: unknown): number => {
+  if (rate === null || rate === undefined || rate === "") return 0;
+
+  const value = Number(rate);
+
+  return Number.isFinite(value) && value >= 0 && value <= 100
+    ? value
+    : 0;
+};
+
+const gstRate = getValidRate(tour.gst_rate);
+const tcsRate = getValidRate(tour.tcs_rate);
+
+const gstAmount = Math.round((basePrice * gstRate) / 100);
+const tcsAmount = Math.round((basePrice * tcsRate) / 100);
+
+// Only add taxes that are not already included in the listed price.
+const additionalGst = tour.gst_included ? 0 : gstAmount;
+const additionalTcs = tour.tcs_included ? 0 : tcsAmount;
+
+const estimatedTotal =
+  basePrice + additionalGst + additionalTcs;
+
+const formatPrice = (amountInr: number) => {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(convert(amountInr));
+};
 
 const formattedPrice = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency,
-}).formatToParts(convertedPrice);
+  maximumFractionDigits: 0,
+}).formatToParts(convert(basePrice));
+
+const additionalTaxLabels = [
+  !tour.gst_included && gstRate > 0 ? `${gstRate}% GST` : null,
+  !tour.tcs_included && tcsRate > 0 ? `${tcsRate}% TCS` : null,
+].filter(Boolean);
+
+const additionalTaxSummary = additionalTaxLabels.length
+  ? `+ ${additionalTaxLabels.join(" & ")}`
+  : "Applicable taxes included or not specified";
 
   return (
     <div className="min-h-screen">
       <Header />
+      {priceBreakdownOpen && (
+  <div
+    className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+    onClick={() => setPriceBreakdownOpen(false)}
+    role="presentation"
+  >
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="price-breakdown-title"
+      className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <button
+        type="button"
+        onClick={() => setPriceBreakdownOpen(false)}
+        aria-label="Close price breakdown"
+        className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full bg-[#f3ede5] text-[#555149] transition hover:bg-[#fff0e8]"
+      >
+        <X size={18} />
+      </button>
+
+      <div className="eyebrow">Transparent pricing</div>
+
+      <h2
+        id="price-breakdown-title"
+        className="mt-2 pr-8 font-['Manrope'] text-2xl font-extrabold text-[#292722]"
+      >
+        Price breakdown
+      </h2>
+
+      <p className="mt-1 text-xs text-[#908b83]">
+        Estimated cost per person
+      </p>
+
+      <div className="mt-6 space-y-4">
+        <div className="flex justify-between gap-4 text-sm">
+          <span className="text-[#77736c]">Base tour price</span>
+          <strong>{formatPrice(basePrice)}</strong>
+        </div>
+
+        <div className="flex justify-between gap-4 text-sm">
+          <div>
+            <div className="font-semibold text-[#555149]">
+              GST ({gstRate > 0 ? `${gstRate}%` : "Not specified"})
+            </div>
+            <div className="mt-1 text-[11px] text-[#908b83]">
+              {gstRate === 0
+                ? "Rate not specified"
+                : tour.gst_included
+                  ? "Included in base price"
+                  : "Additional tax"}
+            </div>
+          </div>
+
+          <strong>
+            {gstRate === 0
+              ? "—"
+              : tour.gst_included
+                ? "Included"
+                : formatPrice(gstAmount)}
+          </strong>
+        </div>
+
+        <div className="flex justify-between gap-4 text-sm">
+          <div>
+            <div className="font-semibold text-[#555149]">
+              TCS ({tcsRate > 0 ? `${tcsRate}%` : "Not specified"})
+            </div>
+            <div className="mt-1 text-[11px] text-[#908b83]">
+              {tcsRate === 0
+                ? "Rate not specified"
+                : tour.tcs_included
+                  ? "Included in base price"
+                  : "Additional tax"}
+            </div>
+          </div>
+
+          <strong>
+            {tcsRate === 0
+              ? "—"
+              : tour.tcs_included
+                ? "Included"
+                : formatPrice(tcsAmount)}
+          </strong>
+        </div>
+
+        <div className="border-t border-[#eee9e1] pt-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-extrabold text-[#292722]">
+              Estimated total
+            </span>
+
+            <span className="font-['Manrope'] text-2xl font-extrabold text-[#c94d1c]">
+              {formatPrice(estimatedTotal)}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {tour.tax_note?.trim() && (
+        <div className="mt-4 rounded-xl bg-[#fbfaf8] p-3 text-xs leading-5 text-[#77736c]">
+          <strong className="text-[#555149]">Tax note: </strong>
+          {tour.tax_note}
+        </div>
+      )}
+
+      <p className="mt-4 text-[11px] leading-5 text-[#908b83]">
+        TCS may be eligible for credit or adjustment in your income-tax
+        return, subject to applicable tax rules and individual circumstances.
+        Final taxes will be confirmed in your booking quotation.
+      </p>
+
+      <button
+        type="button"
+        onClick={() => setPriceBreakdownOpen(false)}
+        className="btn btn-primary mt-6 w-full justify-center"
+      >
+        Close
+      </button>
+    </div>
+  </div>
+)}
       <main>
         <section className="border-b border-[#e8e4dd] bg-[#f3ede5] py-5">
           <div className="container">
@@ -399,31 +564,144 @@ const formattedPrice = new Intl.NumberFormat("en-IN", {
 
     <div className="flex flex-wrap items-center gap-4 sm:justify-end">
                 <div className="sm:text-left">
-                  <div className="text-[10px] font-bold uppercase tracking-[.14em] text-[#908b83]">
-                    Starting from
-                  </div>
-                  
-                  <div className="mt-1 font-['Manrope'] text-3xl font-extrabold">
-                   <span>
-  {formattedPrice.map((part, index) =>
-    part.type === "currency" ? (
-      <span key={index} className="text-[#f26b35]">
-        {part.value}
-      </span>
-    ) : (
-      <span key={index}>{part.value}</span>
-    ),
-  )}
-</span>
-                    <span className="text-[12px] font-medium text-[#77736c]">
-                      / person
-                    </span>
-                  </div>
-                  
-                  <div className="mt-1 text-[10px] text-[#92928b]">
-                    {currency} display · base price INR
-                  </div>
-                </div>
+  <div className="text-[10px] font-bold uppercase tracking-[.14em] text-[#908b83]">
+    Starting from
+  </div>
+
+  {/* Main price */}
+  <div className="mt-1 flex flex-wrap items-baseline gap-2">
+    <span className="font-['Manrope'] text-3xl font-extrabold">
+      {formattedPrice.map((part, index) =>
+        part.type === "currency" ? (
+          <span key={index} className="text-[#f26b35]">
+            {part.value}
+          </span>
+        ) : (
+          <span key={index}>{part.value}</span>
+        ),
+      )}
+    </span>
+
+    <span className="text-[12px] font-medium text-[#77736c]">
+      / person
+    </span>
+  </div>
+
+  <div className="mt-1 text-[10px] text-[#92928b]">
+    {currency} display · base price INR
+  </div>
+
+  {/* Short tax summary */}
+  <div className="mt-2 flex items-center gap-2 text-xs font-semibold text-[#c94d1c]">
+  <span>{additionalTaxSummary}</span>
+
+  <button
+    type="button"
+    onClick={() => setPriceBreakdownOpen(true)}
+    aria-label="View price breakdown"
+    className="grid h-7 w-7 place-items-center rounded-full border border-[#f0d8c9] bg-white transition hover:bg-[#fff0e8]"
+  >
+    <ChevronRight size={16} />
+  </button>
+</div>
+
+  {/* Expandable price breakdown */}
+  <div className="mt-3">
+    
+
+    {priceBreakdownOpen && (
+      <div className="mt-3 w-full min-w-[260px] max-w-[340px] rounded-xl border border-[#eee4d9] bg-white p-4 shadow-sm">
+        <div className="mb-3 text-xs font-extrabold text-[#292722]">
+          Price breakdown · Per person
+        </div>
+
+        <div className="space-y-3">
+          {/* Base price */}
+          <div className="flex items-center justify-between gap-3 text-xs">
+            <span className="text-[#77736c]">
+              Base tour price
+            </span>
+            <span className="font-bold text-[#292722]">
+              {formatPrice(basePrice)}
+            </span>
+          </div>
+
+          {/* GST */}
+          <div className="flex items-start justify-between gap-3 text-xs">
+            <div>
+              <div className="font-semibold text-[#555149]">
+                GST ({gstRate > 0 ? `${gstRate}%` : "Not specified"})
+              </div>
+              <div className="mt-0.5 text-[10px] text-[#908b83]">
+                {gstRate === 0
+                  ? "Rate not specified"
+                  : tour.gst_included
+                    ? "Included in base price"
+                    : "Additional tax"}
+              </div>
+            </div>
+
+            <span className="font-bold text-[#292722]">
+              {gstRate === 0
+                ? "—"
+                : tour.gst_included
+                  ? "Included"
+                  : formatPrice(gstAmount)}
+            </span>
+          </div>
+
+          {/* TCS */}
+          <div className="flex items-start justify-between gap-3 text-xs">
+            <div>
+              <div className="font-semibold text-[#555149]">
+                TCS ({tcsRate > 0 ? `${tcsRate}%` : "Not specified"})
+              </div>
+              <div className="mt-0.5 text-[10px] text-[#908b83]">
+                {tcsRate === 0
+                  ? "Rate not specified"
+                  : tour.tcs_included
+                    ? "Included in base price"
+                    : "Additional tax"}
+              </div>
+            </div>
+
+            <span className="font-bold text-[#292722]">
+              {tcsRate === 0
+                ? "—"
+                : tour.tcs_included
+                  ? "Included"
+                  : formatPrice(tcsAmount)}
+            </span>
+          </div>
+
+          <div className="border-t border-[#eee9e1] pt-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-extrabold text-[#292722]">
+                Estimated total
+              </span>
+              <span className="text-base font-extrabold text-[#c94d1c]">
+                {formatPrice(estimatedTotal)}
+              </span>
+            </div>
+
+            <p className="mt-2 text-[10px] leading-5 text-[#908b83]">
+              TCS may be eligible for credit or adjustment in your
+              income-tax return, subject to applicable tax rules and
+              your individual circumstances.
+            </p>
+          </div>
+        </div>
+
+        {tour.tax_note?.trim() && (
+          <div className="mt-3 rounded-lg bg-[#fbfaf8] p-3 text-[10px] leading-5 text-[#77736c]">
+            <strong className="text-[#555149]">Additional note: </strong>
+            {tour.tax_note}
+          </div>
+        )}
+      </div>
+    )}
+  </div>
+</div>
                 <div className="flex flex-wrap gap-2">
                   
                   {isAuthenticated && user ? (
@@ -446,19 +724,49 @@ const formattedPrice = new Intl.NumberFormat("en-IN", {
               </div>
                 </div>
                 <div className="mt-5 flex flex-wrap items-center gap-4 text-[13px] text-[#6f6c66]">
-                  <span className="flex items-center gap-1">
-                    <MapPin size={15} className="text-[#f26b35]" />
-                    {tour.destination}, {tour.country}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Clock3 size={15} className="text-[#f26b35]" />
-                    {tour.durationDays} days / {tour.durationNights} nights
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Star size={14} className="fill-[#f26b35] text-[#f26b35]" />
-                    {tour.rating} ({tour.reviewCount})
-                  </span>
-                </div>
+  <span className="flex items-center gap-1">
+    <MapPin size={15} className="text-[#f26b35]" />
+    {tour.destination}, {tour.country}
+  </span>
+
+  <span className="flex items-center gap-1">
+    <Clock3 size={15} className="text-[#f26b35]" />
+    {tour.durationDays} days / {tour.durationNights} nights
+  </span>
+
+  <span className="flex items-center gap-1">
+    <Star size={14} className="fill-[#f26b35] text-[#f26b35]" />
+    {tour.rating} ({tour.reviewCount})
+  </span>
+
+  {/* GST */}
+  <span className="flex items-center gap-1">
+    <span className="font-bold text-[#f26b35]">GST:</span>
+    {tour.gst_rate != null ? `${tour.gst_rate}%` : "Not specified"}
+    {tour.gst_rate != null && (
+      <span className="text-[11px] text-[#908b83]">
+        ({tour.gst_included ? "Included" : "Additional"})
+      </span>
+    )}
+  </span>
+
+  {/* TCS */}
+  <span className="flex items-center gap-1">
+    <span className="font-bold text-[#f26b35]">TCS:</span>
+    {tour.tcs_rate != null ? `${tour.tcs_rate}%` : "Not specified"}
+    {tour.tcs_rate != null && (
+      <span className="text-[11px] text-[#908b83]">
+        ({tour.tcs_included ? "Included" : "Additional"})
+      </span>
+    )}
+  </span>
+</div>
+
+{tour.tax_note?.trim() && (
+  <p className="mt-2 text-xs leading-5 text-[#908b83]">
+    Tax information: {tour.tax_note}
+  </p>
+)}
               </div>
             </div>
 
@@ -1036,13 +1344,21 @@ const formattedPrice = new Intl.NumberFormat("en-IN", {
       <DirectBookingModal
   open={directBookingOpen}
   onClose={() => setDirectBookingOpen(false)}
-  tour={{
-    id: Number(tour.id),
-    title: tour.title,
-    destination: tour.destination,
-    priceFrom: tour.priceFrom,
-    departures: (tour.departures ?? []) as any,
-  }}
+  
+tour={{
+  id: Number(tour.id),
+  title: tour.title,
+  destination: tour.destination,
+  priceFrom: tour.priceFrom,
+  departures: (tour.departures ?? []) as any,
+
+  gst_rate: tour.gst_rate,
+  tcs_rate: tour.tcs_rate,
+  gst_included: tour.gst_included,
+  tcs_included: tour.tcs_included,
+  tax_note: tour.tax_note,
+}}
+
 />
     </div>
   );

@@ -15,28 +15,27 @@ export async function createManualTourDeparture(
     tourId: number;
     departureDate: string;
     returnDate?: string;
-    departureCity?: string;
-    adultPrice: number;
-    childPrice: number;
-    infantPrice: number;
-    singleSupplement: number;
-    capacity: number;
+    departureCity: string;
+    availableSeats: number;
   },
 ): Promise<number> {
   const db = supabase(accessToken);
 
+  if (
+  !Number.isInteger(input.availableSeats) ||
+  input.availableSeats < 1
+) {
+  throw new Error("Enter a valid available seat count.");
+}
+
   const { data, error } = await db.rpc(
-    "staff_create_manual_tour_departure",
+    "staff_create_manual_tour_departure_basic",
     {
       p_tour_id: input.tourId,
       p_departure_date: input.departureDate,
       p_return_date: input.returnDate || null,
-      p_departure_city: input.departureCity || null,
-      p_adult_price: input.adultPrice,
-      p_child_price: input.childPrice,
-      p_infant_price: input.infantPrice,
-      p_single_supplement: input.singleSupplement,
-      p_capacity: input.capacity,
+      p_departure_city: input.departureCity.trim(),
+       p_available_seats: input.availableSeats,
     },
   );
 
@@ -55,15 +54,31 @@ export async function createManualTourDeparture(
   return departureId;
 }
 
+
 export async function recordCrmEnquiry(
   accessToken: string,
   input: {
-    name: string; email: string; phone: string; destination?: string; travelDates?: string;
-    travellers: number; budget?: string; tripType?: string; message?: string; tourId?: number;
-    source: "phone" | "office" | "website" | "callback" | "appointment" | "other";
+    name: string;
+    email: string;
+    phone: string;
+    destination?: string;
+    travelDates?: string;
+    travellers: number;
+    budget?: string;
+    tripType?: string;
+    message?: string;
+    tourId?: number;
+    source:
+      | "phone"
+      | "office"
+      | "website"
+      | "callback"
+      | "appointment"
+      | "other";
   },
 ) {
   const db = supabase(accessToken);
+
   const { data, error } = await db.rpc("crm_record_enquiry", {
     p_name: input.name,
     p_email: input.email,
@@ -77,13 +92,20 @@ export async function recordCrmEnquiry(
     p_tour_id: input.tourId ?? null,
     p_source: input.source,
   });
+
   if (error) fail(error, "Unable to record the enquiry.");
-  return data as { id: number; reference: string; customer_linked: boolean };
+
+  return data as {
+    id: number;
+    reference: string;
+    customer_linked: boolean;
+  };
 }
 
-/** Customer-facing list. RLS limits quotations/items to the signed-in customer. */
-
-/** Customer-facing list of offers, their immutable versions and event history. */
+/**
+ * Customer-facing list.
+ * RLS limits quotations/items to the signed-in customer.
+ */
 export async function listMyBookingOffers(accessToken: string) {
   const db = supabase(accessToken);
 
@@ -170,24 +192,27 @@ export async function listMyBookingOffers(accessToken: string) {
   }));
 }
 
-
-/** Staff issues a quote/offer only against an existing enquiry with a linked customer identity. */
+/**
+ * Staff issues an offer from either:
+ * - an existing enquiry; or
+ * - an existing registered customer account.
+ *
+ * Exactly one of enquiryId or customerAuthId must be provided.
+ * Revisions use quotationId to preserve the original quotation reference.
+ */
 export async function issueBookingOffer(
   accessToken: string,
   _staffLegacyUserId: number,
   input: {
     enquiryId?: number;
     customerAuthId?: string;
+    quotationId?: number;
     departureId: number;
-    destination: string;
-  travelDates: string;
     adults: number;
     children: number;
     infants: number;
-    singleRooms?: number;
     discount?: number;
     additionalFees?: number;
-    taxRate?: number;
     validUntil: string;
     inclusions?: string[];
     exclusions?: string[];
@@ -199,27 +224,24 @@ export async function issueBookingOffer(
 ) {
   const db = supabase(accessToken);
 
-  const hasEnquiry = input.enquiryId !== undefined;
-const hasCustomer = Boolean(input.customerAuthId);
+  const hasEnquiry =
+    Number.isInteger(input.enquiryId) &&
+    Number(input.enquiryId) > 0;
 
-if (hasEnquiry === hasCustomer) {
-  throw new Error(
-    "Provide either an enquiry ID or a customer ID, but not both.",
-  );
-}
+  const hasCustomer =
+    typeof input.customerAuthId === "string" &&
+    input.customerAuthId.length > 0;
 
-if (
-  hasEnquiry &&
-  (!Number.isInteger(input.enquiryId) || input.enquiryId! < 1)
-) {
-  throw new Error("Select a valid enquiry.");
-}
+  if (hasEnquiry === hasCustomer) {
+    throw new Error(
+      "Select either an enquiry or an existing customer account.",
+    );
+  }
 
-if (hasCustomer && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.customerAuthId!)) {
-  throw new Error("Select a valid customer.");
-}
-
-  if (!Number.isInteger(input.departureId) || input.departureId < 1) {
+  if (
+    !Number.isInteger(input.departureId) ||
+    input.departureId < 1
+  ) {
     throw new Error("Select a valid departure.");
   }
 
@@ -231,45 +253,60 @@ if (hasCustomer && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
     !Number.isInteger(input.infants ?? 0) ||
     (input.infants ?? 0) < 0
   ) {
-    throw new Error("Enter valid adult, child and infant counts.");
+    throw new Error("Enter valid traveller counts.");
   }
 
-  if (new Date(input.validUntil).getTime() <= Date.now()) {
+  const discount = input.discount ?? 0;
+  const additionalFees = input.additionalFees ?? 0;
+
+  if (
+    !Number.isFinite(discount) ||
+    !Number.isFinite(additionalFees) ||
+    discount < 0 ||
+    additionalFees < 0
+  ) {
+    throw new Error("Discount or additional fees are invalid.");
+  }
+
+  const expiry = new Date(input.validUntil);
+
+  if (
+    Number.isNaN(expiry.getTime()) ||
+    expiry.getTime() <= Date.now()
+  ) {
     throw new Error("The proposal expiry must be in the future.");
   }
 
-  
-const rpcArgs = {
-  p_enquiry_id: input.enquiryId ?? null,
-  p_departure_id: input.departureId,
-  p_adults: input.adults,
-  p_children: input.children ?? 0,
-  p_infants: input.infants ?? 0,
-  p_single_rooms: input.singleRooms ?? 0,
-  p_discount: input.discount ?? 0,
-  p_additional_fees: input.additionalFees ?? 0,
-  p_tax_rate: input.taxRate ?? 0,
-  p_expiry: input.validUntil,
-  p_inclusions: input.inclusions ?? [],
-  p_exclusions: input.exclusions ?? [],
-  p_special_conditions: input.specialConditions ?? null,
-  p_payment_terms: input.paymentTerms ?? null,
-  p_cancellation_terms: input.cancellationTerms ?? null,
-  p_customer_notes: input.customerNotes ?? null,
-};
-
-const { data, error } = await db.rpc(
-  "staff_issue_booking_offer",
-  rpcArgs
-);
-
+  const { data, error } = await db.rpc(
+    "staff_issue_booking_offer_v2",
+    {
+      p_enquiry_id: hasEnquiry
+        ? Number(input.enquiryId)
+        : null,
+      p_customer_auth_id: hasCustomer
+        ? input.customerAuthId
+        : null,
+      p_departure_id: input.departureId,
+      p_adults: input.adults,
+      p_children: input.children ?? 0,
+      p_infants: input.infants ?? 0,
+      p_discount: discount,
+      p_additional_fees: additionalFees,
+      p_expiry: expiry.toISOString(),
+      p_inclusions: input.inclusions ?? [],
+      p_exclusions: input.exclusions ?? [],
+      p_special_conditions: input.specialConditions ?? null,
+      p_payment_terms: input.paymentTerms ?? null,
+      p_cancellation_terms: input.cancellationTerms ?? null,
+      p_customer_notes: input.customerNotes ?? null,
+      p_quotation_id: input.quotationId ?? null,
+    },
+  );
 
   if (error) {
-    throw new Error(error.message || "Unable to issue the booking proposal.");
-  }
-
-  if (!data || typeof data !== "object") {
-    throw new Error("The database did not return the issued proposal.");
+    throw new Error(
+      error.message || "Unable to issue the booking offer.",
+    );
   }
 
   return data as {
@@ -281,71 +318,33 @@ const { data, error } = await db.rpc(
     discount: number;
     total: number;
     currency: string;
+    revised: boolean;
   };
 }
 
-
-export async function listOfferDepartures(accessToken: string) {
-  const db = supabase(accessToken);
-  const today = new Date().toISOString().slice(0, 10);
-
-  const { data: departureRows, error: departureError } = await db
-    .from("tour_departures")
-    .select(
-      "id,tourId,departure_date,return_date,label,seats_available,status,departure_city,adult_price,child_price,infant_price,single_supplement,booking_cutoff",
-    )
-    .in("status", ["available", "limited"])
-    .gte("departure_date", today)
-    .order("departure_date", { ascending: true });
-
-  if (departureError) {
-    fail(departureError, "Unable to load available tour departures.");
-  }
-
-  if (!departureRows?.length) return [];
-
-const tourIds: number[] = [];
-
-departureRows.forEach((row) => {
-  if (tourIds.indexOf(row.tourId) === -1) {
-    tourIds.push(row.tourId);
-  }
-});
-
-  const { data: tours, error: toursError } = await db
-    .from("tours")
-    .select("id,title,status")
-    .in("id", tourIds)
-    .eq("status", "published");
-
-  if (toursError) {
-    fail(toursError, "Unable to load departure tour details.");
-  }
-
-  const titles = new Map(
-    (tours ?? []).map((tour) => [tour.id, tour.title]),
-  );
-
-  return departureRows
-    .filter((departure) => titles.has(departure.tourId))
-    .map((departure) => ({
-      ...departure,
-      tourTitle: titles.get(departure.tourId) ?? "Tour",
-    }));
-}
-
-
 export async function respondToBookingOffer(
   accessToken: string,
-  input: { quotationId: number; action: "accept" | "reject" | "request_changes" | "cancel"; message?: string },
+  input: {
+    quotationId: number;
+    action: "accept" | "reject" | "request_changes" | "cancel";
+    message?: string;
+  },
 ) {
   const db = supabase(accessToken);
-  const { data, error } = await db.rpc("customer_respond_to_booking_offer", {
-    p_quotation_id: input.quotationId,
-    p_action: input.action,
-    p_message: input.message?.trim() || null,
-  });
-  if (error) fail(error, "Unable to update this booking offer.");
+
+  const { data, error } = await db.rpc(
+    "customer_respond_to_booking_offer",
+    {
+      p_quotation_id: input.quotationId,
+      p_action: input.action,
+      p_message: input.message?.trim() || null,
+    },
+  );
+
+  if (error) {
+    fail(error, "Unable to update this booking offer.");
+  }
+
   return data;
 }
 
@@ -375,12 +374,6 @@ export async function reviewBookingCancellation(
   return data;
 }
 
-
-
-/**
- * Staff CRM summary for the existing enquiry.
- * This does not create or update enquiries or quotations.
- */
 export async function getEnquiryOfferSummary(
   accessToken: string,
   enquiryId: number,
@@ -413,13 +406,13 @@ export async function getEnquiryOfferSummary(
     .order("id", { ascending: false });
 
   if (error) {
-    fail(error, "Unable to load booking-offer history for this enquiry.");
+    fail(
+      error,
+      "Unable to load booking-offer history for this enquiry.",
+    );
   }
 
   const offers = data ?? [];
-
-  // Show one current quotation per enquiry in the CRM summary.
-  // Historical revisions are retained in booking_offer_versions.
   const current = offers[0] ?? null;
 
   return {

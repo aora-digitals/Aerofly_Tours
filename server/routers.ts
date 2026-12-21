@@ -580,18 +580,16 @@ applyCoupon: protectedProcedure
     return listCrmDepartures(ctx.supabaseAccessToken, input.tourId);
   }),
 
-  createManualDeparture: permissionProcedure("crm")
-  .input(z.object({
-    tourId: z.number().int().positive(),
-    departureDate: z.string().date(),
-    returnDate: z.string().date().optional(),
-    departureCity: z.string().max(160).optional(),
-    adultPrice: z.number().positive(),
-    childPrice: z.number().min(0),
-    infantPrice: z.number().min(0),
-    singleSupplement: z.number().min(0),
-    capacity: z.number().int().min(1).max(1000),
-  }))
+ createManualDeparture: permissionProcedure("crm")
+  .input(
+    z.object({
+      tourId: z.number().int().positive(),
+      departureDate: z.string().date(),
+      returnDate: z.string().date().optional(),
+      departureCity: z.string().trim().min(1).max(160),
+       availableSeats: z.number().int().min(1),
+    }),
+  )
   .mutation(({ ctx, input }) => {
     if (!ctx.supabaseAccessToken) {
       throw new TRPCError({
@@ -941,56 +939,65 @@ enquiryOffers: permissionProcedure("crm")
     staff: permissionProcedure("crm").query(() => listCrmStaff()),
     departments: permissionProcedure("crm").query(() => listCrmDepartments()),
 
-    issueOffer: permissionProcedure("quotes")
-      .input(
-        z.object({
-          enquiryId: z.number().int().positive().optional(),
-          customerAuthId: z.string().uuid().optional(),
-          departureId: z.number().int().positive(),
-          destination: z.string().trim().min(2).max(160),
-          travelDates: z.string().trim().min(2).max(120),
-          adults: z.number().int().min(1).max(100),
-          children: z.number().int().min(0).max(100).default(0),
-          infants: z.number().int().min(0).max(100).default(0),
-          singleRooms: z.number().int().min(0).max(100).default(0),
-          discount: z.number().min(0).default(0),
-          additionalFees: z.number().min(0).default(0),
-          taxRate: z.number().min(0).max(100).default(0),
-          validUntil: z.string().datetime(),
-          inclusions: z.array(z.string().max(255)).max(50).default([]),
-          exclusions: z.array(z.string().max(255)).max(50).default([]),
-          specialConditions: z.string().max(3000).optional(),
-          paymentTerms: z.string().max(2000).optional(),
-          cancellationTerms: z.string().max(3000).optional(),
-          customerNotes: z.string().max(3000).optional(),
-        }).refine(
-  (input) =>
-    Boolean(input.enquiryId) !== Boolean(input.customerAuthId),
-  {
-    message:
-      "Provide either an enquiry ID or a customer ID, but not both.",
-  },
-),
-      )
-      .mutation(async ({ ctx, input }) => {
-        if (!ctx.supabaseAccessToken || !ctx.user) {
-          throw new TRPCError({
-            code: "UNAUTHORIZED",
-            message: "A valid staff session is required.",
-          });
-        }
-        if (
-          !(await hasDatabasePermission(ctx.supabaseAccessToken, [
-            "bookings.manage",
-          ]))
-        ) {
-          throw new TRPCError({
-            code: "FORBIDDEN",
-            message: "Issuing a booking proposal requires bookings.manage.",
-          });
-        }
-        return issueBookingOffer(ctx.supabaseAccessToken, ctx.user.id, input);
-      }),
+    
+issueOffer: permissionProcedure("quotes")
+  .input(
+    z.object({
+      enquiryId: z.number().int().positive().optional(),
+      customerAuthId: z.string().uuid().optional(),
+      quotationId: z.number().int().positive().optional(),
+
+      departureId: z.number().int().positive(),
+
+      adults: z.number().int().min(1).max(100),
+      children: z.number().int().min(0).max(100).default(0),
+      infants: z.number().int().min(0).max(100).default(0),
+
+      discount: z.number().min(0).default(0),
+      additionalFees: z.number().min(0).default(0),
+
+      validUntil: z.string().datetime(),
+      inclusions: z.array(z.string()).optional(),
+      exclusions: z.array(z.string()).optional(),
+      specialConditions: z.string().max(3000).optional(),
+      paymentTerms: z.string().max(2000).optional(),
+      cancellationTerms: z.string().max(3000).optional(),
+      customerNotes: z.string().max(3000).optional(),
+    }).refine(
+      (value) =>
+        Boolean(value.enquiryId) !== Boolean(value.customerAuthId),
+      {
+        message:
+          "Provide either enquiryId or customerAuthId, not both.",
+      },
+    ),
+  )
+  .mutation(async ({ ctx, input }) => {
+    if (!ctx.supabaseAccessToken || !ctx.user) {
+      throw new TRPCError({
+        code: "UNAUTHORIZED",
+        message: "A valid staff session is required.",
+      });
+    }
+
+    if (
+      !(await hasDatabasePermission(ctx.supabaseAccessToken, [
+        "bookings.manage",
+      ]))
+    ) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "Issuing a booking proposal requires bookings.manage.",
+      });
+    }
+
+    return issueBookingOffer(
+      ctx.supabaseAccessToken,
+      ctx.user.id,
+      input,
+    );
+  }),
+
   }),
   ai: router({
     tripPlanner: publicProcedure

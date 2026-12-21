@@ -104,6 +104,27 @@ commonQuestion: "",
         tour?.id ?? null,
       ).catch(() => undefined);
   }, [open, user?.id, tour?.id]);
+
+  useEffect(() => {
+  if (!open) return;
+
+  setSent(false);
+  setSubmitting(false);
+  setConfirmed(false);
+
+  setForm({
+    name: "",
+    email: "",
+    phone: "",
+    travelDates: "",
+    travellers: "2",
+    budget: "",
+    message: "",
+    topic: "General enquiry",
+    commonQuestion: "",
+  });
+}, [open]);
+
   if (!open) return null;
   const update = (key: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -282,11 +303,12 @@ commonQuestion: "",
     />
 
     <Field
-      label="Travellers"
-      value={form.travellers}
-      onChange={(v) => update("travellers", v)}
-      type="number"
-    />
+  label="Travellers"
+  value={form.travellers}
+  onChange={(v) => update("travellers", v)}
+  type="number"
+  required
+/>
 
     <Field
       label="Budget per person"

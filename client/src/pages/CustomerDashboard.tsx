@@ -248,7 +248,7 @@ const combinedBookings = [
               />
             </div>
 
-          <section className="rounded-2xl border border-[#e8e4dd] bg-[#fffdf9] p-5">
+          {/* <section className="rounded-2xl border border-[#e8e4dd] bg-[#fffdf9] p-5">
   <div className="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h2 className="text-lg font-extrabold">Your bookings & offers</h2>
@@ -338,59 +338,16 @@ const combinedBookings = [
       ))}
     </div>
   )}
-</section>
+</section> */}
 
-            <section className="grid gap-3 sm:grid-cols-2">
-              <Link
-                href="/dashboard/travel-assistance"
-                className="group rounded-2xl border border-[#e8e4dd] bg-[#fffdf9] p-5 transition hover:border-[#f26b35]"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#fff0e8] text-[#c94d1c]">
-                    <FileCheck2 size={19} />
-                  </span>
-                  <div>
-                    <h2 className="font-extrabold">
-                      Visa & passport assistance
-                    </h2>
-                    <p className="mt-1 text-sm text-[#6f6c66]">
-                      Submit applications, upload documents and track updates.
-                    </p>
-                  </div>
-                  <ArrowRight
-                    size={16}
-                    className="ml-auto shrink-0 transition group-hover:translate-x-1"
-                  />
-                </div>
-              </Link>
-              <Link
-                href="/dashboard/support"
-                className="group rounded-2xl border border-[#e8e4dd] bg-[#fffdf9] p-5 transition hover:border-[#f26b35]"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#fff0e8] text-[#c94d1c]">
-                    <MessageCircle size={19} />
-                  </span>
-                  <div>
-                    <h2 className="font-extrabold">Customer support</h2>
-                    <p className="mt-1 text-sm text-[#6f6c66]">
-                      Create a ticket and follow replies from the AeroFly team.
-                    </p>
-                  </div>
-                  <ArrowRight
-                    size={16}
-                    className="ml-auto shrink-0 transition group-hover:translate-x-1"
-                  />
-                </div>
-              </Link>
-            </section>
+          
 
             <div className="grid gap-6 xl:grid-cols-[1.25fr_.75fr]">
               <section className="rounded-2xl border border-[#e8e4dd] bg-[#fffdf9] p-6 sm:p-7">
   <SectionHeading
     eyebrow="Travel overview"
     title="Your next journeys"
-    href="/dashboard/bookings"
+    href="/dashboard/offers"
   />
 
   {combinedBookings.length === 0 ? (
@@ -415,7 +372,7 @@ const combinedBookings = [
             "cancelled",
           ].includes(String(item.customer_response || "").toLowerCase());
         })
-        .slice(0, 5)
+        .slice(0, 2)
         .map((item: any) => (
           <div
             key={`journey-${item.recordType}-${item.id}`}
@@ -482,6 +439,51 @@ const combinedBookings = [
                 </Link>
               </section>
             </div>
+
+              <section className="grid gap-3 sm:grid-cols-2">
+              <Link
+                href="/dashboard/travel-assistance"
+                className="group rounded-2xl border border-[#e8e4dd] bg-[#fffdf9] p-5 transition hover:border-[#f26b35]"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#fff0e8] text-[#c94d1c]">
+                    <FileCheck2 size={19} />
+                  </span>
+                  <div>
+                    <h2 className="font-extrabold">
+                      Visa & passport assistance
+                    </h2>
+                    <p className="mt-1 text-sm text-[#6f6c66]">
+                      Submit applications, upload documents and track updates.
+                    </p>
+                  </div>
+                  <ArrowRight
+                    size={16}
+                    className="ml-auto shrink-0 transition group-hover:translate-x-1"
+                  />
+                </div>
+              </Link>
+              <Link
+                href="/dashboard/support"
+                className="group rounded-2xl border border-[#e8e4dd] bg-[#fffdf9] p-5 transition hover:border-[#f26b35]"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#fff0e8] text-[#c94d1c]">
+                    <MessageCircle size={19} />
+                  </span>
+                  <div>
+                    <h2 className="font-extrabold">Customer support</h2>
+                    <p className="mt-1 text-sm text-[#6f6c66]">
+                      Create a ticket and follow replies from the AeroFly team.
+                    </p>
+                  </div>
+                  <ArrowRight
+                    size={16}
+                    className="ml-auto shrink-0 transition group-hover:translate-x-1"
+                  />
+                </div>
+              </Link>
+            </section>
 
              <section className="rounded-2xl border border-[#e8e4dd] bg-[#fffdf9] p-5">
               <div className="eyebrow">Quick actions</div>

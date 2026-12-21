@@ -435,11 +435,43 @@ export async function createEnquiry(input: {
 }) {
   const reference = `AF-${Date.now().toString(36).toUpperCase()}`;
 
+  // Snapshot the tour's authoritative base price at enquiry creation.
+// Departures only select travel dates/city; they never supply passenger prices.
+let pricingSnapshot: Record<string, unknown> = {};
+
+if (input.tourId) {
+  const { data: tour, error: tourError } = await supabaseAdmin
+    .from("tours")
+    .select(
+      'id, "priceFrom", gst_rate, tcs_rate, gst_included, tcs_included, tax_note',
+    )
+    .eq("id", input.tourId)
+    .maybeSingle();
+
+  if (tourError) throwDbError(tourError);
+
+  if (tour) {
+    pricingSnapshot = {
+      tourId: tour.id,
+      pricePerTraveller: Number(tour.priceFrom),
+      gst_rate: tour.gst_rate ?? null,
+      tcs_rate: tour.tcs_rate ?? null,
+      gst_included: tour.gst_included ?? false,
+      tcs_included: tour.tcs_included ?? false,
+      tax_note: tour.tax_note ?? null,
+      currency: "INR",
+      capturedAt: new Date().toISOString(),
+      source: "tour_price_at_enquiry",
+    };
+  }
+}
+
   const { error } = await supabaseAdmin
     .from("enquiries")
     .insert({
       ...input,
       reference,
+      pricing_snapshot: pricingSnapshot,
       travellers: input.travellers ?? 2,
     });
 

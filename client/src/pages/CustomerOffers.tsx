@@ -480,6 +480,29 @@ const fallbackTabRef = useRef<Window | null>(null);
   couponCode?: string;
   couponDiscount?: number;
   couponAdjustedTotal?: number; // ADD THIS
+
+
+pricing?: {
+  unitPrice?: number;
+  subtotal?: number;
+  gstRate?: number;
+  tcsRate?: number;
+  gstIncluded?: boolean;
+  tcsIncluded?: boolean;
+  gst?: number;
+  tcs?: number;
+  tax?: number;
+  taxNote?: string | null;
+  total?: number;
+};
+subtotal?: number;
+gst?: number;
+tcs?: number;
+taxes?: number;
+total?: number;
+currency?: string;
+
+
 };
 
 const displayedTotal = Number(
@@ -610,7 +633,72 @@ const couponDiscount = Number(details.couponDiscount ?? 0);
                           </tr>
                         </tfoot>
                       </table>
-                    </div>
+                                       </div>
+
+                    {/* Direct booking GST/TCS breakdown */}
+                    {details.bookingType === "direct" && (
+                      <div className="mt-4 rounded-xl border border-orange-100 bg-[#fff5ef] p-4">
+                        <h4 className="text-sm font-bold text-neutral-900">
+                          Direct booking tax breakdown
+                        </h4>
+
+                        <div className="mt-3 space-y-2 text-sm">
+                          <div className="flex justify-between gap-3">
+                            <span>Base price</span>
+                            <strong>
+                              {money(
+                                details.pricing?.subtotal ?? offer.subtotal,
+                                offer.currency,
+                              )}
+                            </strong>
+                          </div>
+
+                          <div className="flex justify-between gap-3">
+                            <span>
+                              GST ({Number(details.pricing?.gstRate ?? 0)}%)
+                              {details.pricing?.gstIncluded ? " · Included" : " · Added"}
+                            </span>
+                            <strong>
+                              {money(details.pricing?.gst ?? 0, offer.currency)}
+                            </strong>
+                          </div>
+
+                          <div className="flex justify-between gap-3">
+                            <span>
+                              TCS ({Number(details.pricing?.tcsRate ?? 0)}%)
+                              {details.pricing?.tcsIncluded ? " · Included" : " · Added"}
+                            </span>
+                            <strong>
+                              {money(details.pricing?.tcs ?? 0, offer.currency)}
+                            </strong>
+                          </div>
+
+                          <div className="flex justify-between gap-3 border-t border-orange-200 pt-2">
+                            <span>Total GST + TCS</span>
+                            <strong>
+                              {money(
+                                details.pricing?.tax ?? offer.taxes,
+                                offer.currency,
+                              )}
+                            </strong>
+                          </div>
+
+                          <div className="flex justify-between gap-3 border-t border-orange-200 pt-3 text-base font-extrabold">
+                            <span>Final payable amount</span>
+                            <span className="text-orange-800">
+                              {money(displayedTotal, offer.currency)}
+                            </span>
+                          </div>
+                        </div>
+
+                        {details.pricing?.taxNote && (
+                          <p className="mt-3 text-xs leading-5 text-neutral-600">
+                            {details.pricing.taxNote}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
                     {offer.notes && (
                       <div className="mt-4 rounded-xl bg-neutral-50 p-4">
                         <p className="text-xs font-bold uppercase tracking-wide text-neutral-500">

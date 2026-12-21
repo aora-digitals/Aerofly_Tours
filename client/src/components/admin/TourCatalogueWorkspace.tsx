@@ -50,6 +50,11 @@ type Tour = {
   is_seasonal: boolean;
   season_label: string;
   is_archived?: boolean;
+  gst_rate: number | null;
+tcs_rate: number | null;
+gst_included: boolean;
+tcs_included: boolean;
+tax_note: string | null;
 };
 
 type Day = {
@@ -103,6 +108,11 @@ type TourForm = {
   galleryUrls: string[];
   days: Day[];
   departures: Departure[];
+  gst_rate: string;
+tcs_rate: string;
+gst_included: boolean;
+tcs_included: boolean;
+tax_note: string;
 };
 
 type ItinerarySpot = {
@@ -173,6 +183,11 @@ const blankForm = (): TourForm => ({
   galleryUrls: [],
   days: [blankDay()],
   departures: [],
+  gst_rate: "",
+tcs_rate: "",
+gst_included: false,
+tcs_included: false,
+tax_note: "",
 });
 
 const field =
@@ -201,6 +216,67 @@ function asNumber(value: string, fallback: number | null = null) {
   const n = Number(value);
   return Number.isFinite(n) ? n : fallback;
 }
+
+
+function calculateTourPrice(form: TourForm) {
+  const unitPrice = Math.max(0, asNumber(form.priceFrom, 0) ?? 0);
+  const gstRate = Math.max(0, asNumber(form.gst_rate, 0) ?? 0);
+  const tcsRate = Math.max(0, asNumber(form.tcs_rate, 0) ?? 0);
+
+  let gst = 0;
+  let tcs = 0;
+  let gstAdded = 0;
+  let tcsAdded = 0;
+
+  if (form.gst_included && form.tcs_included) {
+    const combinedRate = gstRate + tcsRate;
+
+    if (combinedRate > 0) {
+      gst = (unitPrice * gstRate) / (100 + combinedRate);
+      tcs = (unitPrice * tcsRate) / (100 + combinedRate);
+    }
+  } else if (form.gst_included) {
+    if (gstRate > 0) {
+      gst = (unitPrice * gstRate) / (100 + gstRate);
+    }
+
+    tcsAdded = (unitPrice * tcsRate) / 100;
+    tcs = tcsAdded;
+  } else if (form.tcs_included) {
+    if (tcsRate > 0) {
+      tcs = (unitPrice * tcsRate) / (100 + tcsRate);
+    }
+
+    gstAdded = (unitPrice * gstRate) / 100;
+    gst = gstAdded;
+  } else {
+    gstAdded = (unitPrice * gstRate) / 100;
+    tcsAdded = (unitPrice * tcsRate) / 100;
+
+    gst = gstAdded;
+    tcs = tcsAdded;
+  }
+
+  const round = (value: number) =>
+    Math.round((value + Number.EPSILON) * 100) / 100;
+
+  return {
+    unitPrice: round(unitPrice),
+    gst: round(gst),
+    tcs: round(tcs),
+    tax: round(gst + tcs),
+    total: round(unitPrice + gstAdded + tcsAdded),
+  };
+}
+
+function formatINR(value: number) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
 
 function makeMapUrl(lat: string, lng: string, name = "") {
   if (lat.trim() && lng.trim()) {
@@ -610,6 +686,11 @@ export default function TourCatalogueWorkspace() {
       galleryUrls: gallery.length ? gallery : (tour.galleryUrls ?? []),
       days: days.length ? days : [blankDay()],
       departures,
+      gst_rate: tour.gst_rate == null ? "" : String(tour.gst_rate),
+tcs_rate: tour.tcs_rate == null ? "" : String(tour.tcs_rate),
+gst_included: tour.gst_included ?? false,
+tcs_included: tour.tcs_included ?? false,
+tax_note: tour.tax_note ?? "",
     });
     setEditingId(tour.id);
     setShowEditor(true);
@@ -641,6 +722,17 @@ export default function TourCatalogueWorkspace() {
     ) {
       return setError("Enter a valid duration and non-negative price.");
     }
+
+
+    const gstRate = asNumber(form.gst_rate);
+const tcsRate = asNumber(form.tcs_rate);
+
+if (
+  (gstRate !== null && (gstRate < 0 || gstRate > 100)) ||
+  (tcsRate !== null && (tcsRate < 0 || tcsRate > 100))
+) {
+  return setError("GST and TCS rates must be between 0 and 100.");
+}
 
     for (const day of form.days) {
       const lat = day.latitude.trim() ? Number(day.latitude) : null;
@@ -687,6 +779,11 @@ export default function TourCatalogueWorkspace() {
         status: form.status,
         is_archived: false,
         updatedAt: new Date().toISOString(),
+        gst_rate: asNumber(form.gst_rate),
+tcs_rate: asNumber(form.tcs_rate),
+gst_included: form.gst_included,
+tcs_included: form.tcs_included,
+tax_note: form.tax_note.trim() || null,
       };
 
       let tourId = editingId;
@@ -803,15 +900,23 @@ export default function TourCatalogueWorkspace() {
       for (const dep of form.departures) {
         if (!dep.departure_date)
           throw new Error("Each departure needs a departure date.");
-        const depPayload = {
-          tourId: tourId,
-          departure_date: dep.departure_date,
-          return_date: dep.return_date || null,
-          label: dep.label.trim() || null,
-          price_from: asNumber(dep.price_from),
-          seats_available: asNumber(dep.seats_available),
-          status: dep.status,
-        };
+        
+const calculatedDeparturePrice = calculateTourPrice(form);
+
+const depPayload = {
+  tourId: tourId,
+  departure_date: dep.departure_date,
+  return_date: dep.return_date || null,
+  label: dep.label.trim() || null,
+
+  // Store the calculated per-traveller price for compatibility.
+  // The booking and offer functions must still calculate from tours.
+  price_from: calculatedDeparturePrice.total,
+
+  seats_available: asNumber(dep.seats_available),
+  status: dep.status,
+};
+
         const result = dep.id
           ? await supabase
               .from("tour_departures")
@@ -1198,6 +1303,82 @@ export default function TourCatalogueWorkspace() {
                     onChange={(e) => update("originalPrice", e.target.value)}
                   />
                 </label>
+                <div className="md:col-span-2 rounded-xl border border-[#ead8cc] bg-[#fff8f3] p-4 sm:p-5">
+  <div>
+    <h3 className="font-bold text-gray-900">
+      Tax configuration
+    </h3>
+    <p className="mt-1 text-xs text-gray-600">
+      Configure the tax information customers should see for this tour.
+      Final tax calculations should be confirmed in the booking quotation.
+    </p>
+  </div>
+
+  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+    <label>
+      <span className={label}>GST rate (%)</span>
+      <input
+        className={field}
+        type="number"
+        min="0"
+        max="100"
+        step="0.01"
+        value={form.gst_rate}
+        onChange={(e) => update("gst_rate", e.target.value)}
+        placeholder="e.g. 5"
+      />
+    </label>
+
+    <label>
+      <span className={label}>TCS rate (%)</span>
+      <input
+        className={field}
+        type="number"
+        min="0"
+        max="100"
+        step="0.01"
+        value={form.tcs_rate}
+        onChange={(e) => update("tcs_rate", e.target.value)}
+        placeholder="Leave blank if not configured"
+      />
+    </label>
+
+    <label className="flex items-center gap-3 rounded-lg border border-[#ead8cc] bg-white p-3">
+      <input
+        type="checkbox"
+        checked={form.gst_included}
+        onChange={(e) => update("gst_included", e.target.checked)}
+        className="h-4 w-4 accent-orange-600"
+      />
+      <span className="text-sm font-medium text-gray-800">
+        GST included in starting price
+      </span>
+    </label>
+
+    <label className="flex items-center gap-3 rounded-lg border border-[#ead8cc] bg-white p-3">
+      <input
+        type="checkbox"
+        checked={form.tcs_included}
+        onChange={(e) => update("tcs_included", e.target.checked)}
+        className="h-4 w-4 accent-orange-600"
+      />
+      <span className="text-sm font-medium text-gray-800">
+        TCS included in starting price
+      </span>
+    </label>
+
+    <label className="sm:col-span-2">
+      <span className={label}>Additional tax information</span>
+      <textarea
+        className={field}
+        rows={2}
+        value={form.tax_note}
+        onChange={(e) => update("tax_note", e.target.value)}
+        placeholder="e.g. Applicable taxes will be confirmed in your final quotation."
+      />
+    </label>
+  </div>
+</div>
                 <label className="md:col-span-2">
                   <span className={label}>Overview</span>
                   <textarea
@@ -1841,18 +2022,59 @@ export default function TourCatalogueWorkspace() {
                           placeholder="Summer departure"
                         />
                       </label>
-                      <label>
-                        <span className={label}>Departure price (₹)</span>
-                        <input
-                          className={field}
-                          type="number"
-                          min="0"
-                          value={dep.price_from}
-                          onChange={(e) =>
-                            setDeparture(i, { price_from: e.target.value })
-                          }
-                        />
-                      </label>
+                      
+<div className="rounded-xl border border-orange-200 bg-[#fff8f3] p-4">
+  <div className="flex items-center justify-between gap-2">
+    <span className="text-xs font-bold text-neutral-600">
+      Calculated departure price
+    </span>
+    <span className="rounded-full bg-orange-100 px-2 py-1 text-[10px] font-bold text-orange-700">
+      AUTO
+    </span>
+  </div>
+
+  <p className="mt-2 text-xl font-extrabold text-[#e9652b]">
+    {formatINR(calculateTourPrice(form).total)}
+  </p>
+
+  <p className="mt-1 text-xs text-neutral-500">
+    Per traveller, including applicable GST and TCS
+  </p>
+
+  <div className="mt-3 space-y-1.5 border-t border-orange-100 pt-3 text-xs">
+    <div className="flex justify-between gap-2">
+      <span>Base tour price</span>
+      <span className="font-semibold">
+        {formatINR(calculateTourPrice(form).unitPrice)}
+      </span>
+    </div>
+
+    <div className="flex justify-between gap-2">
+      <span>GST ({form.gst_rate || "0"}%)</span>
+      <span className="font-semibold">
+        {formatINR(calculateTourPrice(form).gst)}
+      </span>
+    </div>
+
+    <div className="flex justify-between gap-2">
+      <span>TCS ({form.tcs_rate || "0"}%)</span>
+      <span className="font-semibold">
+        {formatINR(calculateTourPrice(form).tcs)}
+      </span>
+    </div>
+
+    <div className="flex justify-between gap-2 border-t border-orange-100 pt-2 font-bold">
+      <span>Final price per traveller</span>
+      <span>{formatINR(calculateTourPrice(form).total)}</span>
+    </div>
+  </div>
+
+  <p className="mt-3 text-[11px] text-neutral-500">
+    Automatically calculated from the tour's published price and tax
+    configuration. Departure dates do not change the price.
+  </p>
+</div>
+
                       <label>
                         <span className={label}>Seats available</span>
                         <input

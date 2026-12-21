@@ -20,7 +20,7 @@ function LoadingScreen() {
       className="relative flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-[#f8f6f2] px-4"
       role="status"
       aria-live="polite"
-      aria-label="Restoring your AeroFly session"
+      aria-label="Restoring your AeroFlyy session"
     >
       {/* Background accents */}
       <div
@@ -60,7 +60,7 @@ function LoadingScreen() {
         </div>
 
         <p className="text-xs font-extrabold uppercase tracking-[0.25em] text-[#c94d1c] sm:text-sm">
-          AeroFly Tours
+          AeroFlyy Tours
         </p>
 
         <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#292724] sm:text-4xl">
@@ -68,7 +68,7 @@ function LoadingScreen() {
         </h1>
 
         <p className="mx-auto mt-4 max-w-sm text-base leading-7 text-[#77736c] sm:text-lg sm:leading-8">
-          Restoring your AeroFly session…
+          Restoring your AeroFlyy session…
           <br />
           Just a moment while we prepare your journey.
         </p>
@@ -114,7 +114,7 @@ function AccessDenied({ onBack }: { onBack: () => void }) {
         <p className="mt-4 text-[13px] leading-6 text-white/80">
           Your account does not have the role and permission required
           for this page. If you believe this is incorrect, contact
-          your AeroFly administrator.
+          your AeroFlyy administrator.
         </p>
 
         <button

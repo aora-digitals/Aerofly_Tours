@@ -348,6 +348,11 @@ export async function getPublicTourBySlug(slug: string) {
         meta_description,
         is_seasonal,
         season_label,
+        gst_rate,
+        tcs_rate,
+        gst_included,
+        tcs_included,
+        tax_note,
         destinations!inner(id,slug,name,country,region,kind,tagline,description,latitude,longitude),
         tour_categories!inner(id,slug,name),
         tour_metrics("tourId",views,enquiries,bookings)
@@ -381,6 +386,11 @@ export async function getPublicTourBySlug(slug: string) {
   const mapped = mapTour(row);
   return {
     ...mapped,
+    gst_rate: (row as any).gst_rate ?? null,
+    tcs_rate: (row as any).tcs_rate ?? null,
+    gst_included: (row as any).gst_included ?? false,
+    tcs_included: (row as any).tcs_included ?? false,
+    tax_note: (row as any).tax_note ?? null,
     importantInfo: (row as any).important_info ?? null,
     terms: (row as any).terms ?? null,
     metaTitle: (row as any).meta_title ?? null,

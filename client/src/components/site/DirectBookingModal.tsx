@@ -33,6 +33,11 @@ type Props = {
     destination?: string | null;
     priceFrom?: number | string | null;
     departures?: Departure[];
+    gst_rate?: number | string | null;
+tcs_rate?: number | string | null;
+gst_included?: boolean | null;
+tcs_included?: boolean | null;
+tax_note?: string | null;
   };
 };
 
@@ -73,26 +78,87 @@ export default function DirectBookingModal({
     [tour.departures],
   );
 
-  const basePrice = Number(tour.priceFrom ?? 0);
+ 
+const basePrice = Number(tour.priceFrom ?? 0);
 
-  const selectedDeparture = departures.find(
-    (departure) => String(departure.id) === departureId,
-  );
+const getRate = (value: unknown): number => {
+  const rate = Number(value ?? 0);
+  return Number.isFinite(rate) && rate >= 0 && rate <= 100
+    ? rate
+    : 0;
+};
 
-  const estimatedPrice =
-    Number(
-      selectedDeparture?.adult_price ??
-        selectedDeparture?.price_from ??
-        basePrice,
-    ) *
-      adults +
-    Number(
-      selectedDeparture?.child_price ??
-        selectedDeparture?.price_from ??
-        basePrice,
-    ) *
-      children +
-    Number(selectedDeparture?.infant_price ?? 0) * infants;
+const gstRate = getRate(tour.gst_rate);
+const tcsRate = getRate(tour.tcs_rate);
+
+const gstIncluded = Boolean(tour.gst_included);
+const tcsIncluded = Boolean(tour.tcs_included);
+
+const totalTravellers = adults + children + infants;
+
+// All passenger categories use the published tour price.
+const subtotal = Math.round(basePrice * totalTravellers * 100) / 100;
+
+let gstAmount = 0;
+let tcsAmount = 0;
+let gstAdded = 0;
+let tcsAdded = 0;
+
+if (gstIncluded && tcsIncluded) {
+  const combinedRate = gstRate + tcsRate;
+
+  if (combinedRate > 0) {
+    gstAmount =
+      Math.round(
+        (subtotal * gstRate / (100 + combinedRate)) * 100,
+      ) / 100;
+
+    tcsAmount =
+      Math.round(
+        (subtotal * tcsRate / (100 + combinedRate)) * 100,
+      ) / 100;
+  }
+} else if (gstIncluded) {
+  gstAmount =
+    gstRate > 0
+      ? Math.round(
+          (subtotal * gstRate / (100 + gstRate)) * 100,
+        ) / 100
+      : 0;
+
+  tcsAdded =
+    Math.round((subtotal * tcsRate / 100) * 100) / 100;
+
+  tcsAmount = tcsAdded;
+} else if (tcsIncluded) {
+  tcsAmount =
+    tcsRate > 0
+      ? Math.round(
+          (subtotal * tcsRate / (100 + tcsRate)) * 100,
+        ) / 100
+      : 0;
+
+  gstAdded =
+    Math.round((subtotal * gstRate / 100) * 100) / 100;
+
+  gstAmount = gstAdded;
+} else {
+  gstAdded =
+    Math.round((subtotal * gstRate / 100) * 100) / 100;
+
+  tcsAdded =
+    Math.round((subtotal * tcsRate / 100) * 100) / 100;
+
+  gstAmount = gstAdded;
+  tcsAmount = tcsAdded;
+}
+
+const totalTax = Math.round((gstAmount + tcsAmount) * 100) / 100;
+
+const estimatedPrice = Math.round(
+  (subtotal + gstAdded + tcsAdded) * 100,
+) / 100;
+
 
   const book = trpc.customer.directBook.useMutation({
     onSuccess: (result) => {
@@ -365,17 +431,60 @@ export default function DirectBookingModal({
           </label>
 
           <div className="flex items-center justify-between rounded-2xl bg-[#fff5ef] p-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-neutral-500">
-                Estimated total
-              </p>
-              <p className="mt-1 text-xl font-extrabold text-neutral-900">
-                {money(estimatedPrice)}
-              </p>
-              <p className="mt-1 text-xs text-neutral-600">
-                The server calculates and validates the final price.
-              </p>
-            </div>
+          
+<div className="rounded-2xl border border-orange-100 bg-[#fff5ef] p-4">
+  <p className="text-xs font-bold uppercase tracking-wide text-neutral-500">
+    Booking price breakdown
+  </p>
+
+  <div className="mt-3 space-y-2 text-sm">
+    <div className="flex justify-between gap-3">
+      <span>Base price ({totalTravellers} travellers)</span>
+      <strong>{money(subtotal)}</strong>
+    </div>
+
+    <div className="flex justify-between gap-3">
+      <span>
+        GST ({gstRate}%)
+        {gstIncluded ? " · Included" : " · Added"}
+      </span>
+      <strong>{gstRate > 0 ? money(gstAmount) : "—"}</strong>
+    </div>
+
+    <div className="flex justify-between gap-3">
+      <span>
+        TCS ({tcsRate}%)
+        {tcsIncluded ? " · Included" : " · Added"}
+      </span>
+      <strong>{tcsRate > 0 ? money(tcsAmount) : "—"}</strong>
+    </div>
+
+    <div className="flex justify-between gap-3 border-t border-orange-200 pt-2">
+      <span>Total GST + TCS</span>
+      <strong>{money(totalTax)}</strong>
+    </div>
+
+    <div className="border-t border-orange-200 pt-3">
+      <div className="flex justify-between gap-3 text-base font-extrabold">
+        <span>Estimated payable total</span>
+        <span className="text-orange-800">
+          {money(estimatedPrice)}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  {tour.tax_note?.trim() && (
+    <p className="mt-3 text-xs leading-5 text-neutral-600">
+      {tour.tax_note}
+    </p>
+  )}
+
+  <p className="mt-2 text-xs text-neutral-500">
+    Final amount is calculated and validated by the server.
+  </p>
+</div>
+
 
             <CalendarDays
               className="text-orange-700"
