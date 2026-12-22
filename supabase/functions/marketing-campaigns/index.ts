@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
+import { getEmailRouting } from "../_shared/email-routing.ts";
 
 const URL = Deno.env.get("SUPABASE_URL") ?? "";
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -38,6 +39,54 @@ function validText(value: unknown, min: number, max: number, field: string): str
 function templateHtml() {
   return `<div style="margin:0;background:#f8f6f2;padding:28px;font-family:Arial,sans-serif;color:#242424"><div style="max-width:600px;margin:auto;background:#fff;border:1px solid #eee5dc;border-radius:16px;overflow:hidden"><div style="background:#f26b35;color:#fff;padding:22px 26px;font-size:20px;font-weight:700">AeroFly Tours</div><div style="padding:28px"><h1 style="font-size:24px;line-height:1.3;margin:0 0 16px">{{title}}</h1><p style="font-size:15px;line-height:1.7;white-space:pre-line">{{body}}</p><p style="margin:26px 0"><a href="{{action_url}}" style="background:#f26b35;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:700">Explore offer</a></p><p style="font-size:12px;color:#777;line-height:1.6">You are receiving this because you opted in to AeroFly Tours marketing communications. <a href="{{unsubscribe_url}}">Unsubscribe</a>.</p></div></div></div>`;
 }
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character] ?? character);
+}
+function renderTestEmailHtml(campaign: Record<string, unknown>, actionUrl: string): string {
+  return templateHtml()
+    .replaceAll("{{title}}", escapeHtml(String(campaign.title ?? "")))
+    .replaceAll("{{body}}", escapeHtml(String(campaign.body ?? "")).replaceAll("\n", "<br>"))
+    .replaceAll("{{action_url}}", escapeHtml(actionUrl))
+    .replaceAll("{{unsubscribe_url}}", "#test-only");
+}
+async function sendCampaignTestEmail(campaign: Record<string, unknown>, staffUserId: string) {
+  const apiKey = Deno.env.get("BREVO_API_KEY") ?? "";
+  if (!apiKey) throw new Error("BREVO_API_KEY is not configured.");
+  const { data: userData, error: userError } = await db.auth.admin.getUserById(staffUserId);
+  const recipient = userData.user?.email;
+  if (userError || !recipient) throw new Error("Your staff account does not have a verified email address.");
+
+  const routing = getEmailRouting(String(campaign.template_key ?? "marketing_campaign"));
+  const actionPath = safePath(campaign.action_path) ?? "/tours";
+  const actionUrl = `${APP_ORIGIN}${actionPath}`;
+  const subject = `[TEST] ${String(campaign.subject ?? "AeroFly campaign")}`;
+  const body = String(campaign.body ?? "");
+  const htmlContent = renderTestEmailHtml(campaign, actionUrl);
+  const textContent = `${String(campaign.title ?? "")}\n\n${body}\n\n${actionUrl}\n\nThis is a staff test email. No customer has been subscribed or unsubscribed.`;
+
+  const providerResponse = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      sender: { name: routing.fromName, email: routing.from },
+      to: [{ email: recipient }],
+      replyTo: { email: routing.replyTo },
+      subject,
+      htmlContent,
+      textContent,
+      tags: ["aerofly-marketing-test"],
+    }),
+  });
+  if (!providerResponse.ok) {
+    const providerError = await providerResponse.text();
+    console.error("Brevo test email failed", providerResponse.status, providerError.slice(0, 500));
+    throw new Error("Brevo could not send the test email. Check the Brevo sender/domain configuration and API key.");
+  }
+  const result = await providerResponse.json().catch(() => ({}));
+  return { recipient, messageId: result.messageId ?? null };
+}
 async function authorize(request: Request): Promise<{ userId: string; error?: never } | { userId?: never; error: Response }> {
   const authHeader = request.headers.get("Authorization") ?? "";
   const token = authHeader.replace(/^Bearer\s+/i, "");
@@ -63,10 +112,12 @@ async function saveTemplates(campaign: Record<string, unknown>) {
 async function recordEvent(campaignId: string, actorId: string | null, key: string, details: Record<string, unknown> = {}) {
   await db.from("marketing_campaign_events").upsert({ campaign_id: campaignId, actor_user_id: actorId, event_key: key, details }, { onConflict: "campaign_id,event_key", ignoreDuplicates: true });
 }
-async function processDueCampaigns() {
+async function processDueCampaigns(onlyCampaignId?: string) {
   const now = new Date().toISOString();
-  const { data: due, error: dueError } = await db.from("marketing_campaigns").select("id,status,scheduled_at")
+  let dueQuery = db.from("marketing_campaigns").select("id,status,scheduled_at")
     .eq("status", "scheduled").lte("scheduled_at", now).order("scheduled_at", { ascending: true }).limit(5);
+  if (onlyCampaignId) dueQuery = dueQuery.eq("id", onlyCampaignId);
+  const { data: due, error: dueError } = await dueQuery;
   if (dueError) throw new Error("Unable to load scheduled campaigns.");
   for (const row of due ?? []) {
     const { data: claimed } = await db.from("marketing_campaigns").update({ status: "processing", started_at: now, updated_at: now })
@@ -74,9 +125,11 @@ async function processDueCampaigns() {
     if (claimed) await recordEvent(row.id, null, `worker-start:${row.id}`, { started_at: now });
   }
 
-  const { data: campaigns, error: campaignError } = await db.from("marketing_campaigns")
+  let campaignQuery = db.from("marketing_campaigns")
     .select("id,name,title,subject,body,action_path,channels,audience_segment,status,template_key")
     .eq("status", "processing").limit(5);
+  if (onlyCampaignId) campaignQuery = campaignQuery.eq("id", onlyCampaignId);
+  const { data: campaigns, error: campaignError } = await campaignQuery;
   if (campaignError) throw new Error("Unable to load processing campaigns.");
   const summary: Array<Record<string, unknown>> = [];
   for (const campaign of campaigns ?? []) {
@@ -223,6 +276,36 @@ try {
       if (error || !data) throw new Error("Only draft campaigns can be scheduled.");
       await recordEvent(id, auth.userId, `scheduled:${data.scheduled_at}`, { scheduled_at: data.scheduled_at });
       return response({ campaign: data });
+    }
+    if (action === "test_email") {
+      const id = String(payload.id ?? "");
+      if (!id) throw new Error("Campaign ID is required.");
+      const { data: campaign, error } = await db.from("marketing_campaigns")
+        .select("id,name,title,subject,body,action_path,channels,status,template_key")
+        .eq("id", id).maybeSingle();
+      if (error || !campaign) throw new Error("Campaign not found.");
+      if (!Array.isArray(campaign.channels) || !campaign.channels.includes("email")) {
+        throw new Error("Enable the Email channel before sending a test email.");
+      }
+      if (!["draft", "scheduled"].includes(String(campaign.status))) {
+        throw new Error("A test email can only be sent for a draft or scheduled campaign.");
+      }
+      const result = await sendCampaignTestEmail(campaign as unknown as Record<string, unknown>, auth.userId);
+      await recordEvent(id, auth.userId, `test-email:${crypto.randomUUID()}`, { recipient: result.recipient });
+      return response({ success: true, recipient: result.recipient, message_id: result.messageId });
+    }
+    if (action === "send_now") {
+      const id = String(payload.id ?? "");
+      if (!id) throw new Error("Campaign ID is required.");
+      const now = new Date().toISOString();
+      const { data: campaign, error } = await db.from("marketing_campaigns")
+        .update({ status: "scheduled", scheduled_at: now, updated_at: now })
+        .eq("id", id).eq("status", "draft")
+        .select("id,status,scheduled_at").maybeSingle();
+      if (error || !campaign) throw new Error("Only a draft campaign can be sent now.");
+      await recordEvent(id, auth.userId, `send-now:${crypto.randomUUID()}`, { requested_at: now });
+      const result = await processDueCampaigns(id);
+      return response({ success: true, campaign: campaign, processing: result });
     }
     if (action === "cancel") {
       const id = String(payload.id ?? "");

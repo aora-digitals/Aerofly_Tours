@@ -404,11 +404,7 @@ const combinedBookings = [
               />
 
               <Link
-                href={
-                  item.recordType === "direct"
-                    ? "/dashboard/bookings"
-                    : "/dashboard/offers"
-                }
+                href="/dashboard/offers"
                 className="text-[11px] font-bold text-[#c94d1c]"
               >
                 Check <ArrowRight size={12} className="inline" />

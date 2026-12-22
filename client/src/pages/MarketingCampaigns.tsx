@@ -239,6 +239,76 @@ export default function MarketingCampaigns() {
     }
   };
 
+  const sendTestEmail = async (campaign: Campaign) => {
+  if (!campaign.channels.includes("email")) {
+    toast.error("This campaign does not have Email selected.");
+    return;
+  }
+
+  if (
+    !window.confirm(
+      "Send a test email to your logged-in staff email address?"
+    )
+  ) {
+    return;
+  }
+
+  setSaving(true);
+
+  try {
+    const result = await invoke({
+      action: "test_email",
+      id: campaign.id,
+    });
+
+    toast.success(
+      `Test email sent to ${result.recipient}.`
+    );
+  } catch (e) {
+    toast.error(
+      e instanceof Error
+        ? e.message
+        : "Unable to send test email."
+    );
+  } finally {
+    setSaving(false);
+  }
+};
+
+const sendCampaignNow = async (campaign: Campaign) => {
+  if (
+    !window.confirm(
+      `Start sending "${campaign.name}" now? Only customers with valid marketing consent will receive it.`
+    )
+  ) {
+    return;
+  }
+
+  setSaving(true);
+
+  try {
+    const result = await invoke({
+      action: "send_now",
+      id: campaign.id,
+    });
+
+    toast.success(
+      result.message ||
+        "Campaign processing has started."
+    );
+
+    await load();
+  } catch (e) {
+    toast.error(
+      e instanceof Error
+        ? e.message
+        : "Unable to start campaign."
+    );
+  } finally {
+    setSaving(false);
+  }
+};
+
   const total = campaigns.length;
   const scheduled = campaigns.filter((c) => c.status === "scheduled").length;
   const delivered = campaigns.reduce((sum, c) => sum + c.delivered_count, 0);
@@ -596,6 +666,24 @@ export default function MarketingCampaigns() {
                         >
                           Edit draft
                         </Button>
+                        <Button
+  size="sm"
+  variant="outline"
+  onClick={() => void sendTestEmail(campaign)}
+  disabled={saving || !campaign.channels.includes("email")}
+>
+  Send test email
+</Button>
+
+<Button
+  size="sm"
+  onClick={() => void sendCampaignNow(campaign)}
+  disabled={saving}
+  className="gap-1 bg-[#f26b35] text-white hover:bg-[#d95624]"
+>
+  <Send size={12} />
+  Send now
+</Button>
                         <Button
                           size="sm"
                           onClick={() => void scheduleCampaign(campaign)}

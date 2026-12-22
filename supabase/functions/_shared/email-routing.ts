@@ -166,5 +166,20 @@ const EMAIL_ROUTING: Record<string, EmailRouting> = {
 export function getEmailRouting(
   templateKey: string,
 ): EmailRouting {
-  return EMAIL_ROUTING[templateKey] ?? DEFAULT_ROUTING;
+  // Exact template-key match
+  const exactMatch = EMAIL_ROUTING[templateKey];
+
+  if (exactMatch) {
+    return exactMatch;
+  }
+
+  // Marketing campaign template keys are generated dynamically.
+  if (
+    templateKey === "marketing_campaign" ||
+    templateKey.startsWith("marketing_")
+  ) {
+    return EMAIL_ROUTING.marketing_campaign;
+  }
+
+  return DEFAULT_ROUTING;
 }
