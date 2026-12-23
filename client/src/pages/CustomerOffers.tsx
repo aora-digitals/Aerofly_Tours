@@ -900,100 +900,112 @@ const couponDiscount = Number(details.couponDiscount ?? 0);
   </div>
 )}
 
-                    <button
-  type="button"
-  disabled={checkout.isPending || applyCoupon.isPending}
-  onClick={async () => {
-    const quotationId = Number(offer.id);
+                   <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
 
-    // Open the fallback tab immediately while still inside the click event.
-    const fallbackTab = window.open("about:blank", "_blank");
+  {/* Primary: Full payment checkout */}
+  <button
+    type="button"
+    disabled={checkout.isPending || applyCoupon.isPending}
+    onClick={async () => {
+      const quotationId = Number(offer.id);
+      const fallbackTab = window.open("about:blank", "_blank");
 
-    fallbackTabRef.current = fallbackTab;
+      fallbackTabRef.current = fallbackTab;
 
-    // Keep the tab available while the payment request is processing.
-    if (fallbackTab) {
-      fallbackTab.document.title = "Preparing payment...";
-      fallbackTab.document.body.innerHTML = `
-        <div style="
-          font-family: Arial, sans-serif;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          min-height: 80vh;
-          color: #444;
-          text-align: center;
-        ">
-          <div>
-            <h2>Preparing your secure payment...</h2>
-            <p>Please wait.</p>
+      if (fallbackTab) {
+        fallbackTab.document.title = "Preparing payment...";
+        fallbackTab.document.body.innerHTML = `
+          <div style="
+            font-family: Arial, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 80vh;
+            color: #444;
+            text-align: center;
+          ">
+            <div>
+              <h2>Preparing your secure payment...</h2>
+              <p>Please wait.</p>
+            </div>
           </div>
-        </div>
-      `;
+        `;
+      }
+
+      try {
+        let idempotencyKey = checkoutKeys[quotationId];
+
+        if (!idempotencyKey) {
+          idempotencyKey = crypto.randomUUID();
+
+          setCheckoutKeys((current) => ({
+            ...current,
+            [quotationId]: idempotencyKey,
+          }));
+        }
+
+        await checkout.mutateAsync({
+          quotationId,
+          idempotencyKey,
+        });
+
+        if (fallbackTab && !fallbackTab.closed) {
+          fallbackTab.close();
+        }
+
+        fallbackTabRef.current = null;
+      } catch (error) {
+        console.error("[Payment Checkout Failed]", error);
+
+        if (fallbackTab && !fallbackTab.closed) {
+          fallbackTab.location.replace(razorpayFallbackUrl);
+        } else {
+          alert(
+            "Online checkout could not be opened. Please allow pop-ups and try again."
+          );
+        }
+
+        fallbackTabRef.current = null;
+      }
+    }}
+    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-orange-700 px-4 py-3 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:bg-orange-800 hover:shadow-md active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+  >
+    <CreditCard size={18} />
+
+    {checkout.isPending
+      ? "Opening secure checkout..."
+      : "Continue to Payment"}
+  </button>
+
+  {/* Secondary: Partial payment */}
+  <button
+    type="button"
+    onClick={() =>
+      window.open(
+        razorpayFallbackUrl,
+        "_blank",
+        "noopener,noreferrer"
+      )
     }
+    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-orange-700 bg-white px-4 py-3 text-sm font-bold text-orange-800 transition-all duration-200 hover:bg-orange-50 active:scale-[0.98]"
+  >
+    <CreditCard size={18} />
+    Pay Partial
+  </button>
 
-    try {
-      let idempotencyKey = checkoutKeys[quotationId];
+  {/* Destructive: Cancel booking */}
+  <button
+    type="button"
+    disabled={respond.isPending}
+    onClick={() => runAction(offer.id, "cancel")}
+    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-neutral-50 px-4 py-2.5 text-sm font-semibold text-neutral-600 transition-all duration-200 hover:border-red-300 hover:bg-red-50 hover:text-red-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2"
+  >
+    <XCircle size={17} />
 
-      if (!idempotencyKey) {
-        idempotencyKey = crypto.randomUUID();
+    {respond.isPending ? "Cancelling..." : "Cancel booking"}
+  </button>
 
-        setCheckoutKeys((current) => ({
-          ...current,
-          [quotationId]: idempotencyKey,
-        }));
-      }
-
-      // Attempt the normal payment gateway.
-      await checkout.mutateAsync({
-        quotationId,
-        idempotencyKey,
-      });
-
-      // Normal checkout succeeded.
-      // Close the unused fallback tab.
-      if (fallbackTab && !fallbackTab.closed) {
-        fallbackTab.close();
-      }
-
-      fallbackTabRef.current = null;
-    } catch (error) {
-      console.error("[Payment Checkout Failed]", error);
-
-      // Gateway/payment creation failed.
-      // Redirect the already-opened tab to Razorpay.
-      if (fallbackTab && !fallbackTab.closed) {
-        fallbackTab.location.replace(razorpayFallbackUrl);
-      } else {
-        // Popup was blocked or the tab was closed.
-        // A new popup may be blocked after an asynchronous request.
-        console.error(
-          "Fallback tab unavailable. Browser may have blocked the popup."
-        );
-
-        alert(
-          "Online checkout could not be opened. Please allow pop-ups and try again."
-        );
-      }
-
-      fallbackTabRef.current = null;
-    }
-  }}
-  className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-orange-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-orange-800 disabled:cursor-not-allowed disabled:opacity-50"
->
-  <CreditCard size={16} />
-
-  {checkout.isPending
-    ? "Opening secure checkout…"
-    : "Continue to payment"}
-</button>
-                        <button
-                          disabled={respond.isPending}
-                          onClick={() => runAction(offer.id, "cancel")}
-                          className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full border border-neutral-300 px-4 py-2.5 text-sm font-semibold text-neutral-700 hover:border-red-400 hover:text-red-700"
-                        >
-                          <XCircle size={16} /> Cancel booking
-                        </button>
+</div>
                       </>
                     )}
                     {status === "changes_requested" && (

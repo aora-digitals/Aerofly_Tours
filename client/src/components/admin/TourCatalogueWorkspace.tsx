@@ -211,6 +211,30 @@ function lines(value: string) {
     .filter(Boolean);
 }
 
+function parseFlexibleItems(value: string): string[] {
+  if (!value.trim()) return [];
+
+  return value
+    // Support Windows, Mac and Unix line endings.
+    .replace(/\r\n?/g, "\n")
+
+    // Convert inline bullet characters into separators.
+    .replace(/[•●▪◦]/g, "\n")
+
+    // Convert semicolon-separated content into separate items.
+    .replace(/;/g, "\n")
+
+    .split("\n")
+    .map((item) =>
+      item
+        .trim()
+        // Remove common bullet and numbered-list prefixes.
+        .replace(/^(?:[-*–—]\s*|\d{1,3}[.)]\s*)/, "")
+        .trim(),
+    )
+    .filter(Boolean);
+}
+
 function asNumber(value: string, fallback: number | null = null) {
   if (!value.trim()) return fallback;
   const n = Number(value);
@@ -826,7 +850,7 @@ tax_note: form.tax_note.trim() || null,
           image_url: d.image_url || null,
           latitude: asNumber(d.latitude),
           longitude: asNumber(d.longitude),
-          activities: lines(d.activities),
+          activities: parseFlexibleItems(d.activities),
           map_url: d.map_url || null,
           street_view_url: d.street_view_url || null,
           spots: (d.spots ?? []).map((spot) => ({
@@ -1750,17 +1774,37 @@ const depPayload = {
                             }
                           />
                         </label>
-                        <label className="md:col-span-2">
-                          <span className={label}>Description</span>
-                          <textarea
-                            className={field}
-                            rows={3}
-                            value={day.description}
-                            onChange={(e) =>
-                              setDay(i, { description: e.target.value })
-                            }
-                          />
-                        </label>
+                       <label className="md:col-span-2">
+  <span className={label}>Day description</span>
+  <textarea
+    className={field + " min-h-32 resize-y leading-6"}
+    rows={5}
+    value={day.description}
+    onChange={(e) =>
+      setDay(i, { description: e.target.value })
+    }
+    placeholder="Write or paste the complete day description. You can use paragraphs, line breaks or normal text."
+  />
+  <p className="mt-1 text-[11px] text-[#908b83]">
+    Paragraphs and line breaks are preserved on the published tour page.
+  </p>
+</label>
+
+<label>
+  <span className={label}>Activities and experiences</span>
+  <textarea
+    className={field + " min-h-28 resize-y leading-6"}
+    rows={4}
+    value={day.activities}
+    onChange={(e) =>
+      setDay(i, { activities: e.target.value })
+    }
+    placeholder={"Type or paste activities:\n• Sightseeing\n• Local experiences\n• Leisure time"}
+  />
+  <p className="mt-1 text-[11px] text-[#908b83]">
+    Supports paragraphs, bullets, numbered lists and separate lines.
+  </p>
+</label>
                         <label>
                           <span className={label}>
                             Activities (one per line)

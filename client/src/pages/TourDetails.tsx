@@ -1025,194 +1025,270 @@ const additionalTaxSummary = additionalTaxLabels.length
 
               
 
-<div className="mt-6 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">
+<div className="mt-10">
+  <div className="mb-6">
+    <div className="eyebrow">Your journey, day by day</div>
+    <h2 className="display mt-2 text-3xl font-extrabold sm:text-4xl">
+      Tour itinerary
+    </h2>
+    <p className="mt-2 max-w-2xl text-sm leading-6 text-[#77736c]">
+      Explore the daily schedule, sightseeing experiences, meals and
+      accommodation planned for your journey.
+    </p>
+  </div>
+
   {tour.itinerary?.length > 0 ? (
-    tour.itinerary.map((day: any) => {
-      const activities = Array.isArray(day.activities)
-        ? day.activities.filter(
-            (activity: unknown) =>
-              typeof activity === "string" && activity.trim().length > 0
-          )
-        : [];
+    <div className="relative space-y-5">
+      {tour.itinerary.map((day: any, index: number) => {
+        const activities = Array.isArray(day.activities)
+          ? day.activities.filter(
+              (item: unknown) =>
+                typeof item === "string" && item.trim(),
+            )
+          : [];
 
-      const spots = Array.isArray(day.spots)
-        ? day.spots.filter(
-            (spot: any) =>
-              spot &&
-              (spot.name?.trim() ||
-                spot.title?.trim() ||
-                spot.location?.trim())
-          )
-        : [];
+        const spots = Array.isArray(day.spots)
+          ? day.spots.filter(
+              (spot: any) =>
+                spot &&
+                (spot.name?.trim() ||
+                  spot.title?.trim() ||
+                  spot.location?.trim()),
+            )
+          : [];
 
-      const hasMapLinks =
-        Boolean(day.map_url?.trim()) ||
-        Boolean(day.street_view_url?.trim());
+        const mapUrl = day.map_url?.trim();
+        const streetViewUrl = day.street_view_url?.trim();
 
-      const hasDetails =
-        Boolean(day.meals?.trim()) ||
-        Boolean(day.accommodation?.trim()) ||
-        Boolean(day.stay?.trim()) ||
-        Boolean(day.location?.trim());
+        return (
+          <article
+            key={day.id ?? `itinerary-${index}`}
+            className="overflow-hidden rounded-2xl border border-[#e9e3da] bg-white shadow-sm"
+          >
+            {/* Day header */}
+            <div className="flex flex-wrap items-center gap-4 border-b border-[#eee9e1] bg-[#fbfaf8] px-5 py-4 sm:px-6">
+              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#fff0e8] font-['Manrope'] text-lg font-extrabold text-[#c94d1c]">
+                {String(day.dayNumber ?? index + 1).padStart(2, "0")}
+              </div>
 
-      const hasExtraContent =
-        activities.length > 0 ||
-        spots.length > 0 ||
-        hasMapLinks ||
-        Boolean(day.image_url?.trim());
-
-      return (
-        <div
-          key={day.id}
-          className="card flex h-full min-w-0 flex-col overflow-hidden p-4 sm:p-5"
-        >
-          {/* Day heading and description */}
-          <div className="flex min-w-0 gap-3 sm:gap-4">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#fff0e8] text-xs font-extrabold text-[#c94d1c]">
-              {String(day.dayNumber).padStart(2, "0")}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <h3 className="break-words font-['Manrope'] text-base font-extrabold">
-                {day.title}
-              </h3>
-
-              {day.description?.trim() && (
-                <p className="mt-2 break-words text-[13px] leading-6 text-[#77736c]">
-                  {day.description}
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#c94d1c]">
+                  Day {day.dayNumber ?? index + 1}
                 </p>
-              )}
 
-              {hasDetails && (
-                <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2 text-[11px] text-[#908b83]">
-                  {day.meals?.trim() && (
-                    <span className="break-words">
-                      Meals: {day.meals}
-                    </span>
-                  )}
+                <h3 className="mt-1 break-words font-['Manrope'] text-lg font-extrabold text-[#292722] sm:text-xl">
+                  {day.title?.trim() || `Day ${index + 1}`}
+                </h3>
 
-                  {(day.accommodation?.trim() || day.stay?.trim()) && (
-                    <span className="break-words">
-                      Stay: {day.accommodation?.trim() || day.stay}
-                    </span>
-                  )}
-
-                  {day.location?.trim() && (
-                    <span className="break-words">
-                      Location: {day.location}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {activities.length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {activities.map((activity: string, index: number) => (
-                    <span
-                      key={`${activity}-${index}`}
-                      className="max-w-full break-words rounded-full bg-[#fbfaf8] px-3 py-1 text-[10px] font-semibold text-[#6f6c66]"
-                    >
-                      {activity}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Day image */}
-          {day.image_url?.trim() && (
-            <img
-              src={day.image_url}
-              alt={`${day.title || "Day"} itinerary`}
-              loading="lazy"
-              className="mt-5 aspect-[16/9] w-full rounded-xl object-cover"
-            />
-          )}
-
-          {/* Places to visit */}
-          {spots.length > 0 && (
-            <div className="mt-5">
-              <h4 className="mb-3 text-sm font-bold text-[#292722]">
-                Places to visit
-              </h4>
-
-              <div className="space-y-3">
-                {spots.map((spot: any, index: number) => {
-                  const name =
-                    spot.name || spot.title || spot.location;
-
-                  return (
-                    <div
-                      key={spot.id ?? `${name}-${index}`}
-                      className="min-w-0 rounded-xl bg-[#fbfaf8] p-3"
-                    >
-                      <p className="break-words text-sm font-semibold text-[#292722]">
-                        {name}
-                      </p>
-
-                      {spot.description?.trim() && (
-                        <p className="mt-1 break-words text-xs leading-5 text-[#77736c]">
-                          {spot.description}
-                        </p>
-                      )}
-
-                      {spot.map_url?.trim() && (
-                        <a
-                          href={spot.map_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-2 inline-block text-xs font-semibold text-[#c94d1c] hover:underline"
-                        >
-                          View on Google Maps ↗
-                        </a>
-                      )}
-                    </div>
-                  );
-                })}
+                {day.location?.trim() && (
+                  <p className="mt-1 flex items-start gap-1.5 text-xs text-[#77736c]">
+                    <MapPin size={14} className="mt-0.5 shrink-0 text-[#c94d1c]" />
+                    <span className="break-words">{day.location}</span>
+                  </p>
+                )}
               </div>
             </div>
-          )}
 
-          {/* Maps and Street View */}
-          {hasMapLinks && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {day.map_url?.trim() && (
-                <a
-                  href={day.map_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-full border border-[#e8e2d9] px-3 py-2 text-xs font-semibold text-[#c94d1c] transition-colors hover:bg-[#fff0e8]"
-                >
-                  View route ↗
-                </a>
+            <div className="space-y-6 p-5 sm:p-6">
+              {/* Description */}
+              {day.description?.trim() && (
+                <section>
+                  <h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#8a8176]">
+                    Day overview
+                  </h4>
+                  <p className="whitespace-pre-line break-words text-sm leading-7 text-[#5f5b54]">
+                    {day.description}
+                  </p>
+                </section>
               )}
 
-              {day.street_view_url?.trim() && (
-                <a
-                  href={day.street_view_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-full border border-[#e8e2d9] px-3 py-2 text-xs font-semibold text-[#c94d1c] transition-colors hover:bg-[#fff0e8]"
-                >
-                  Street View ↗
-                </a>
+              {/* Meals, accommodation and stay */}
+              {(day.meals?.trim() ||
+                day.accommodation?.trim() ||
+                day.stay?.trim()) && (
+                <section className="grid gap-3 sm:grid-cols-2">
+                  {day.meals?.trim() && (
+                    <div className="rounded-xl border border-[#eee9e1] bg-[#fbfaf8] p-4">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#999087]">
+                        Meals
+                      </p>
+                      <p className="mt-2 whitespace-pre-line break-words text-sm font-semibold leading-6 text-[#37332d]">
+                        {day.meals}
+                      </p>
+                    </div>
+                  )}
+
+                  {day.accommodation?.trim() && (
+                    <div className="rounded-xl border border-[#eee9e1] bg-[#fbfaf8] p-4">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#999087]">
+                        Accommodation
+                      </p>
+                      <p className="mt-2 whitespace-pre-line break-words text-sm font-semibold leading-6 text-[#37332d]">
+                        {day.accommodation}
+                      </p>
+                    </div>
+                  )}
+
+                  {day.stay?.trim() && (
+                    <div className="rounded-xl border border-[#eee9e1] bg-[#fbfaf8] p-4 sm:col-span-2">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#999087]">
+                        Stay details
+                      </p>
+                      <p className="mt-2 whitespace-pre-line break-words text-sm leading-6 text-[#37332d]">
+                        {day.stay}
+                      </p>
+                    </div>
+                  )}
+                </section>
               )}
+
+              {/* Activities */}
+              {activities.length > 0 && (
+                <section>
+                  <h4 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[#8a8176]">
+                    Activities and experiences
+                  </h4>
+
+                  <ul className="grid gap-2 sm:grid-cols-2">
+                    {activities.map((activity: string, activityIndex: number) => (
+                      <li
+                        key={`${activity}-${activityIndex}`}
+                        className="flex min-w-0 items-start gap-2.5 rounded-lg bg-[#fbfaf8] px-3 py-3 text-sm leading-6 text-[#555149]"
+                      >
+                        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#e66b36]" />
+                        <span className="min-w-0 break-words">{activity}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {/* Day image */}
+              {day.image_url?.trim() && (
+                <img
+                  src={day.image_url}
+                  alt={`${day.title || `Day ${index + 1}`} itinerary`}
+                  loading="lazy"
+                  className="aspect-[16/9] max-h-[420px] w-full rounded-xl object-cover"
+                />
+              )}
+
+              {/* Places to visit */}
+              {spots.length > 0 && (
+                <section>
+                  <h4 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[#8a8176]">
+                    Places and attractions
+                  </h4>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {spots.map((spot: any, spotIndex: number) => {
+                      const name =
+                        spot.name || spot.title || spot.location;
+
+                      const spotMapUrl =
+                        spot.mapUrl || spot.map_url;
+
+                      const spotStreetUrl =
+                        spot.streetViewUrl || spot.street_view_url;
+
+                      return (
+                        <div
+                          key={spot.id ?? `${name}-${spotIndex}`}
+                          className="min-w-0 rounded-xl border border-[#eee9e1] p-4"
+                        >
+                          <div className="flex items-start gap-2">
+                            <MapPin
+                              size={16}
+                              className="mt-0.5 shrink-0 text-[#c94d1c]"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="break-words text-sm font-bold text-[#292722]">
+                                {name}
+                              </p>
+
+                              {spot.description?.trim() && (
+                                <p className="mt-2 whitespace-pre-line break-words text-xs leading-6 text-[#77736c]">
+                                  {spot.description}
+                                </p>
+                              )}
+
+                              <div className="mt-3 flex flex-wrap gap-3">
+                                {spotMapUrl && (
+                                  <a
+                                    href={spotMapUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs font-bold text-[#c94d1c] hover:underline"
+                                  >
+                                    Open map ↗
+                                  </a>
+                                )}
+
+                                {spotStreetUrl && (
+                                  <a
+                                    href={spotStreetUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs font-bold text-[#c94d1c] hover:underline"
+                                  >
+                                    Street View ↗
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {/* Day-level map links */}
+              {(mapUrl || streetViewUrl) && (
+                <div className="flex flex-wrap gap-2 border-t border-[#eee9e1] pt-4">
+                  {mapUrl && (
+                    <a
+                      href={mapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg border border-[#e8e2d9] px-4 py-2 text-xs font-bold text-[#c94d1c] hover:bg-[#fff0e8]"
+                    >
+                      View route on map ↗
+                    </a>
+                  )}
+
+                  {streetViewUrl && (
+                    <a
+                      href={streetViewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg border border-[#e8e2d9] px-4 py-2 text-xs font-bold text-[#c94d1c] hover:bg-[#fff0e8]"
+                    >
+                      Explore Street View ↗
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {!day.description?.trim() &&
+                !activities.length &&
+                !spots.length &&
+                !day.meals?.trim() &&
+                !day.accommodation?.trim() &&
+                !day.stay?.trim() && (
+                  <p className="text-xs leading-6 text-[#908b83]">
+                    Additional details for this day will be confirmed by
+                    your travel advisor.
+                  </p>
+                )}
             </div>
-          )}
-
-          {/* Fallback */}
-          {!hasExtraContent && (
-            <p className="mt-4 text-xs leading-5 text-[#908b83]">
-              Contact your travel advisor for additional activity and
-              sightseeing details.
-            </p>
-          )}
-        </div>
-      );
-    })
+          </article>
+        );
+      })}
+    </div>
   ) : (
-    <div className="card col-span-full p-6 text-sm text-[#77736c]">
+    <div className="rounded-xl border border-dashed border-[#e8e2d9] bg-[#fbfaf8] p-6 text-sm leading-6 text-[#77736c]">
       The detailed itinerary will be confirmed by your travel advisor.
     </div>
   )}
